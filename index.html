@@ -18,13 +18,25 @@
     :root {
       --bg: #efeae2;
       --bg-soft: #e6dfd4;
-      --surface: rgba(246, 242, 235, 0.72);
+      --surface: rgba(248, 244, 236, 0.72);
       --text: #3a3631;
       --muted: #767067;
       --accent: #7f9482;
       --accent-ink: #f4f0e8;
       --tint: rgba(58, 54, 49, 0.08);
       --hairline: rgba(58, 54, 49, 0.12);
+      /* [BACKGROUND] Base cream-to-sage tokens, light pools, warm vignette & frosted glass tokens */
+      --bg-cream: #f5efe3;
+      --bg-mid: #ebe6db;
+      --bg-sage: #d8e1d7;
+      --pool-1: rgba(241, 220, 182, 0.28);
+      --pool-2: rgba(176, 196, 178, 0.24);
+      --pool-3: rgba(226, 216, 196, 0.22);
+      --vignette: rgba(247, 241, 229, 0.56);
+      --glass-bg: rgba(248, 244, 236, 0.68);
+      --glass-bg-hover: rgba(250, 246, 239, 0.84);
+      --glass-border: rgba(58, 54, 49, 0.11);
+      --glass-shadow: 0 18px 44px -12px rgba(62, 54, 44, 0.11);
       --font: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
       --ease-slow: cubic-bezier(0.37, 0, 0.63, 1);
       --dur: 720ms;
@@ -57,7 +69,7 @@
     }
 
     /* =====================================================================
-       2. AMBIENT LAYER & SCREEN FADES (600–900ms gentle ease-in-out)
+       2. [BACKGROUND] BASE GRADIENT, DRIFTING LIGHT POOLS, TEXTURE & VIGNETTE
        ===================================================================== */
     .shell {
       position: relative;
@@ -67,15 +79,108 @@
       isolation: isolate;
     }
 
+    /* [BACKGROUND] Slowly shifting 60s gradient from warm cream (top) to faint dusty sage (bottom) */
+    .bg-base-gradient {
+      position: fixed;
+      inset: 0;
+      z-index: -4;
+      pointer-events: none;
+      background: linear-gradient(
+        175deg,
+        var(--bg-cream) 0%,
+        var(--bg-mid) 34%,
+        #e2e7dd 68%,
+        var(--bg-sage) 100%
+      );
+      background-size: 140% 220%;
+      background-position: 50% 0%;
+      animation: bgGradientDrift 60s var(--ease-slow) infinite;
+    }
+
+    /* [BACKGROUND] Room-specific tint layer blended into soft base (visible on room screens only) */
     .env-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -3;
+      pointer-events: none;
+      opacity: 0;
+      background-size: 150% 220%;
+      background-position: 50% 0%;
+      animation: bgGradientDrift 60s var(--ease-slow) infinite;
+      transition: opacity 880ms var(--ease-slow), background 900ms var(--ease-slow);
+    }
+    body.in-timer .env-bg { opacity: 1; }
+
+    /* [SPOTIFY] Cover-art blended gradient layer fading gently over 1.5s */
+    .env-cover-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -3;
+      pointer-events: none;
+      opacity: 0;
+      background-size: 130% 180%;
+      background-position: 50% 20%;
+      transition: opacity 1500ms var(--ease-slow);
+    }
+    body.in-timer .env-cover-bg.is-on { opacity: 1; }
+
+    /* [BACKGROUND] Large blurred pools of light (radius 320–460px, low opacity) drifting slowly */
+    .bg-pools {
       position: fixed;
       inset: 0;
       z-index: -2;
       pointer-events: none;
-      opacity: 0;
-      transition: opacity 880ms var(--ease-slow), background 900ms var(--ease-slow);
+      overflow: hidden;
+      transition: opacity 900ms var(--ease-slow);
     }
-    body.in-timer .env-bg { opacity: 1; }
+    .bg-pool {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(88px);
+      will-change: transform;
+      transition: background 900ms var(--ease-slow);
+    }
+    .bg-pool-1 {
+      width: 680px;
+      height: 680px;
+      top: -180px;
+      left: -140px;
+      background: radial-gradient(circle, var(--pool-1) 0%, transparent 72%);
+      animation: bgPoolDriftA 52s var(--ease-slow) infinite alternate;
+    }
+    .bg-pool-2 {
+      width: 840px;
+      height: 840px;
+      top: 18%;
+      right: -240px;
+      background: radial-gradient(circle, var(--pool-2) 0%, transparent 72%);
+      animation: bgPoolDriftB 62s var(--ease-slow) infinite alternate;
+    }
+    .bg-pool-3 {
+      width: 760px;
+      height: 760px;
+      bottom: -240px;
+      left: 22%;
+      background: radial-gradient(circle, var(--pool-3) 0%, transparent 72%);
+      animation: bgPoolDriftC 56s var(--ease-slow) infinite alternate;
+    }
+
+    @keyframes bgGradientDrift {
+      0%, 100% { background-position: 30% 0%; }
+      50% { background-position: 70% 100%; }
+    }
+    @keyframes bgPoolDriftA {
+      0% { transform: translate3d(-4%, -3%, 0) scale(1); }
+      100% { transform: translate3d(24%, 14%, 0) scale(1.06); }
+    }
+    @keyframes bgPoolDriftB {
+      0% { transform: translate3d(4%, 6%, 0) scale(1.03); }
+      100% { transform: translate3d(-22%, -12%, 0) scale(0.96); }
+    }
+    @keyframes bgPoolDriftC {
+      0% { transform: translate3d(-12%, 4%, 0) scale(0.98); }
+      100% { transform: translate3d(16%, -18%, 0) scale(1.05); }
+    }
 
     .env-canvas {
       position: fixed;
@@ -88,6 +193,30 @@
       transition: opacity 900ms var(--ease-slow);
     }
     body.in-timer .env-canvas.is-on { opacity: 1; }
+
+    /* [BACKGROUND] Warm, light edge vignette (never dark) */
+    .bg-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 24;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse 82% 78% at 50% 48%,
+        transparent 56%,
+        var(--vignette) 100%
+      );
+      transition: background 900ms var(--ease-slow);
+    }
+
+    /* [BACKGROUND] Faint paper-grain SVG texture over everything */
+    .bg-grain {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      pointer-events: none;
+      opacity: 0.042;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' viewBox='0 0 200 200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)' opacity='0.85'/%3E%3C/svg%3E");
+    }
 
     .screen {
       display: none;
@@ -124,7 +253,7 @@
       --fp-hill-near: rgba(118, 130, 122, 0.28);
       --fp-mist: rgba(243, 238, 229, 0.46);
       --fp-speck: rgba(246, 240, 226, 0.82);
-      --fp-sky: linear-gradient(125deg, #f3e9d8 0%, #e4ebe2 34%, #d6e1ea 68%, #f2e5d4 100%);
+      --fp-sky: linear-gradient(175deg, #f5efe3 0%, #ede8dc 34%, #e2e7dd 68%, #d8e1d7 100%);
       color: var(--fp-ink);
     }
 
@@ -171,25 +300,16 @@
       --fp-sky: linear-gradient(125deg, #222a3a 0%, #2b3847 34%, #2c3b3d 68%, #343746 100%);
     }
 
-    /* [FRONT-PAGE] Slow 30s shifting gradient layer (excluded from 3-element cap) */
+    /* [FRONT-PAGE] [BACKGROUND] Slow 60s shifting warm-cream-to-sage gradient layer */
     .fp-bg-gradient {
       position: absolute;
       inset: 0;
       z-index: 0;
       pointer-events: none;
       background: var(--fp-sky);
-      background-size: 240% 240%;
-      animation: fpSkyShift 30s var(--ease-slow) infinite alternate;
-    }
-
-    /* [FRONT-PAGE] Faint paper grain texture (inline SVG noise, zero external files) */
-    .fp-grain {
-      position: absolute;
-      inset: 0;
-      z-index: 1;
-      pointer-events: none;
-      opacity: 0.055;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+      background-size: 160% 220%;
+      background-position: 50% 0%;
+      animation: fpSkyShift 60s var(--ease-slow) infinite;
     }
 
     /* [FRONT-PAGE] Parallax wrapper for large blurred corner orbs (Element 1) */
@@ -383,9 +503,12 @@
       justify-self: center;
       border-radius: 999px;
       background: linear-gradient(145deg, var(--fp-pill-a), var(--fp-pill-b));
-      backdrop-filter: blur(10px);
+      /* [BACKGROUND] Frosted glass surface, 18px blur, low-contrast border & single soft diffused shadow */
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(58, 54, 49, 0.1);
       color: var(--fp-ink);
-      box-shadow: 0 8px 26px -14px var(--fp-shadow), inset 0 1px 0 rgba(244, 240, 232, 0.24);
+      box-shadow: 0 16px 36px -12px var(--fp-shadow);
       opacity: 1;
       transform: none;
       animation: fpPillEnter 680ms var(--ease-slow) backwards;
@@ -418,7 +541,7 @@
     .mood-pill:hover, .mood-pill:focus-visible {
       transform: translateY(-5px) scale(1.03);
       background: linear-gradient(145deg, var(--fp-pill-hover-a), var(--fp-pill-hover-b));
-      box-shadow: 0 18px 34px -16px var(--fp-shadow), 0 0 28px -8px var(--fp-pill-glow);
+      box-shadow: 0 22px 44px -14px var(--fp-shadow);
     }
     .mood-pill:hover::before, .mood-pill:focus-visible::before {
       opacity: 0.88;
@@ -633,13 +756,17 @@
       gap: 18px;
       padding: 12px 16px;
       border-radius: 20px;
-      background: rgba(246, 242, 235, 0.56);
-      backdrop-filter: blur(6px);
+      /* [BACKGROUND] Frosted glass room cards: warm off-white fill, 20px blur, thin border, single soft shadow */
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
       text-align: left;
-      transition: background-color 650ms var(--ease-slow), transform 650ms var(--ease-slow);
+      transition: background-color 650ms var(--ease-slow), transform 650ms var(--ease-slow), box-shadow 650ms var(--ease-slow);
     }
     .room-row:hover {
-      background: rgba(246, 242, 235, 0.9);
+      background: var(--glass-bg-hover);
       transform: translateX(4px);
     }
 
@@ -695,9 +822,12 @@
       z-index: 20;
       padding: 16px 18px;
       border-radius: 18px;
-      background: var(--surface);
-      border: 1px solid var(--hairline);
-      backdrop-filter: blur(12px);
+      /* [BACKGROUND] Frosted glass panel */
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       display: flex;
       flex-direction: column;
       gap: 10px;
@@ -711,16 +841,17 @@
     .sound-range { width: 100%; accent-color: var(--accent); cursor: pointer; }
     .sound-note { font-size: 0.76rem; color: var(--muted); line-height: 1.45; }
 
-    /* [SPOTIFY] [AUDIO-HANDOFF] Quiet "Music" row with source pills, active-source label & soft fallback note */
+    /* [SPOTIFY] [AUDIO-HANDOFF] Quiet "Music" row with PKCE login, search, 5-track results & playback controls */
     .music-row {
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 9px;
       padding: 0 20px 6px;
       position: relative;
       z-index: 2;
+      width: 100%;
     }
     .music-controls-line {
       display: flex;
@@ -762,13 +893,163 @@
       padding: 0 12px;
       color: var(--muted);
     }
-    .music-tracks-line {
+    .spotify-connected-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 30px;
+      padding: 0 12px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--accent) 16%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+      color: var(--text);
+      font-size: 0.78rem;
+    }
+    .spotify-connected-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+    .spotify-playback-controls {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       flex-wrap: wrap;
       gap: 6px;
     }
+    .spotify-playback-controls[hidden],
+    .spotify-connected-tag[hidden],
+    .spotify-results[hidden],
+    .spotify-embed-wrap[hidden] { display: none; }
+
+    .spotify-search-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      width: 100%;
+      max-width: 440px;
+    }
+    .spotify-search-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+    .spotify-search-form {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 4px 6px 4px 14px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      transition: background 600ms var(--ease-slow), border-color 600ms var(--ease-slow);
+    }
+    .spotify-search-form:focus-within {
+      background: var(--glass-bg-hover);
+      border-color: color-mix(in srgb, var(--accent) 44%, var(--glass-border));
+    }
+    .spotify-search-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 0.84rem;
+      padding: 5px 2px;
+      outline: none;
+    }
+    .spotify-search-input::placeholder { color: var(--muted); opacity: 0.82; }
+
+    .spotify-results {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px;
+      border-radius: 18px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+    .spotify-result-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 7px 10px;
+      border-radius: 12px;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      transition: background 520ms var(--ease-slow), border-color 520ms var(--ease-slow), transform 520ms var(--ease-slow);
+    }
+    .spotify-result-item:hover {
+      background: var(--tint);
+      transform: translateY(-1px);
+    }
+    .spotify-result-item.is-selected {
+      background: color-mix(in srgb, var(--accent) 18%, var(--tint));
+      border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+    }
+    .spotify-cover {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: var(--tint);
+      border: 1px solid var(--hairline);
+    }
+    .spotify-track-meta {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .spotify-track-title {
+      font-size: 0.86rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .spotify-track-artist {
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spotify-embed-wrap {
+      width: 100%;
+      max-width: 440px;
+      padding: 8px;
+      border-radius: 18px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+    .spotify-embed-frame {
+      width: 100%;
+      height: 152px;
+      border: none;
+      border-radius: 12px;
+      display: block;
+    }
+
     .music-status-line {
       display: flex;
       flex-direction: column;
@@ -783,36 +1064,13 @@
       transition: opacity 600ms var(--ease-slow);
     }
     .music-soft-msg {
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       color: var(--accent);
       max-width: 460px;
       text-align: center;
-      line-height: 1.4;
+      line-height: 1.45;
       transition: opacity 600ms var(--ease-slow);
     }
-    .spotify-token-box {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 8px 14px;
-      border-radius: 14px;
-      background: var(--surface);
-      border: 1px solid var(--hairline);
-      max-width: 480px;
-    }
-    .spotify-token-box[hidden] { display: none; }
-    .spotify-token-input {
-      background: var(--tint);
-      color: var(--text);
-      border: 1px solid var(--hairline);
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 0.78rem;
-      min-width: 210px;
-    }
-    .spotify-token-input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 
     .timer-center {
       flex: 1;
@@ -993,24 +1251,62 @@
     }
 
     /* =====================================================================
-       6. TEN SOOTHING ROOM PALETTES (no pure black or white)
+       6. [BACKGROUND] ROOM-SPECIFIC TINTS (blended into soft base + room accent pools)
        ===================================================================== */
+    [data-env] {
+      --pool-1: color-mix(in srgb, var(--accent) 26%, transparent);
+      --pool-2: color-mix(in srgb, var(--accent) 18%, transparent);
+      --pool-3: color-mix(in srgb, var(--accent) 13%, transparent);
+    }
+
+    /* Dark rooms keep light text readable on frosted panels and use a gentle warm edge glow */
+    [data-env="dusk"],
+    [data-env="brutalist"],
+    [data-env="blueprint"],
+    [data-env="espresso"],
+    [data-env="circuit"],
+    [data-env="rainy"],
+    [data-env="vinyl"],
+    [data-env="train"] {
+      --vignette: color-mix(in srgb, var(--text) 7%, transparent);
+      --glass-bg: color-mix(in srgb, var(--bg) 74%, rgba(248, 244, 236, 0.16));
+      --glass-bg-hover: color-mix(in srgb, var(--bg) 66%, rgba(248, 244, 236, 0.24));
+      --glass-border: var(--hairline);
+      --glass-shadow: 0 18px 44px -12px rgba(18, 22, 30, 0.34);
+    }
+    body.is-mood-night:not(.in-timer) {
+      --vignette: rgba(232, 224, 206, 0.08);
+    }
+    #screen-moods[data-tod="night"] .mood-pill {
+      border-color: rgba(228, 225, 216, 0.14);
+    }
+
     [data-env="dusk"] {
       --bg: #1d2635; --surface: rgba(34, 44, 60, 0.82); --text: #eadbc1;
       --muted: #b0a28b; --accent: #cfa66d; --accent-ink: #1f2736;
       --tint: rgba(234, 219, 193, 0.1); --hairline: rgba(234, 219, 193, 0.18);
     }
     [data-env="dusk"] .env-bg {
-      background: radial-gradient(circle at 50% 44%, rgba(214, 168, 102, 0.2), transparent 55%), #1d2635;
+      background: linear-gradient(
+        175deg,
+        color-mix(in srgb, #1d2635 88%, var(--bg-cream) 12%) 0%,
+        color-mix(in srgb, #212c3c 86%, var(--bg-sage) 14%) 58%,
+        color-mix(in srgb, #192230 85%, var(--bg-sage) 15%) 100%
+      );
     }
 
     [data-env="washi"] {
-      --bg: #eee8dd; --surface: rgba(244, 239, 230, 0.86); --text: #3a342e;
+      --bg: #eee8dd; --surface: rgba(248, 244, 236, 0.72); --text: #3a342e;
       --muted: #786f64; --accent: #a96356; --accent-ink: #f4efe6;
-      --tint: rgba(58, 52, 46, 0.08); --hairline: rgba(58, 52, 46, 0.14);
+      --tint: rgba(58, 52, 46, 0.08); --hairline: rgba(58, 54, 49, 0.13);
     }
     [data-env="washi"] .env-bg {
-      background: linear-gradient(180deg, #f2ede3, #e9e1d4);
+      background: linear-gradient(
+        175deg,
+        color-mix(in srgb, #f2ede3 74%, var(--bg-cream) 26%) 0%,
+        color-mix(in srgb, #ebe3d6 74%, var(--bg-mid) 26%) 50%,
+        color-mix(in srgb, #e8e0d2 74%, var(--bg-sage) 26%) 100%
+      );
     }
 
     [data-env="brutalist"] {
@@ -1019,16 +1315,24 @@
       --tint: rgba(235, 230, 221, 0.1); --hairline: rgba(235, 230, 221, 0.16);
     }
     [data-env="brutalist"] .env-bg {
-      background: radial-gradient(circle at 50% 50%, rgba(194, 189, 125, 0.09), transparent 62%), #2d2c29;
+      background: linear-gradient(
+        175deg,
+        color-mix(in srgb, #31302c 88%, var(--bg-cream) 12%) 0%,
+        color-mix(in srgb, #2b2a27 86%, var(--bg-sage) 14%) 100%
+      );
     }
 
     [data-env="forest"] {
-      --bg: #cbd3c6; --surface: rgba(238, 234, 224, 0.78); --text: #2f3b32;
+      --bg: #cbd3c6; --surface: rgba(248, 244, 236, 0.72); --text: #2f3b32;
       --muted: #5d6c60; --accent: #687f6c; --accent-ink: #f1ede4;
       --tint: rgba(47, 59, 50, 0.08); --hairline: rgba(47, 59, 50, 0.14);
     }
     [data-env="forest"] .env-bg {
-      background: linear-gradient(to bottom, #c2ccc0, #eae2d1);
+      background: linear-gradient(
+        175deg,
+        var(--forest-top, color-mix(in srgb, #c8d2c5 68%, var(--bg-cream) 32%)) 0%,
+        var(--forest-bot, color-mix(in srgb, #ebe3d1 66%, var(--bg-sage) 34%)) 100%
+      );
     }
 
     [data-env="blueprint"] {
@@ -1037,7 +1341,11 @@
       --tint: rgba(234, 224, 212, 0.1); --hairline: rgba(234, 224, 212, 0.18);
     }
     [data-env="blueprint"] .env-bg {
-      background: radial-gradient(circle at 50% 50%, rgba(234, 224, 212, 0.08), transparent 65%), #352923;
+      background: linear-gradient(
+        175deg,
+        color-mix(in srgb, #392c25 88%, var(--bg-cream) 12%) 0%,
+        color-mix(in srgb, #312620 86%, var(--bg-sage) 14%) 100%
+      );
     }
 
     [data-env="espresso"] {
@@ -1046,7 +1354,11 @@
       --tint: rgba(234, 223, 207, 0.1); --hairline: rgba(234, 223, 207, 0.16);
     }
     [data-env="espresso"] .env-bg {
-      background: radial-gradient(circle at 50% 42%, rgba(196, 160, 104, 0.16), transparent 58%), #2a211d;
+      background: linear-gradient(
+        175deg,
+        color-mix(in srgb, #2e241f 88%, var(--bg-cream) 12%) 0%,
+        color-mix(in srgb, #261e1a 86%, var(--bg-sage) 14%) 100%
+      );
     }
 
     [data-env="circuit"] {
@@ -1055,7 +1367,11 @@
       --tint: rgba(230, 218, 196, 0.1); --hairline: rgba(230, 218, 196, 0.16);
     }
     [data-env="circuit"] .env-bg {
-      background: radial-gradient(circle at 50% 50%, rgba(62, 102, 78, 0.35), transparent 64%), #213429;
+      background: linear-gradient(
+        175deg,
+        color-mix(in srgb, #253a2e 88%, var(--bg-cream) 12%) 0%,
+        color-mix(in srgb, #1d2f24 85%, var(--bg-sage) 15%) 100%
+      );
     }
 
     [data-env="rainy"] {
@@ -1064,10 +1380,11 @@
       --tint: rgba(222, 230, 238, 0.1); --hairline: rgba(222, 230, 238, 0.16);
     }
     [data-env="rainy"] .env-bg {
-      background:
-        radial-gradient(circle at 26% 32%, rgba(214, 182, 132, 0.16), transparent 34%),
-        radial-gradient(circle at 74% 44%, rgba(188, 138, 148, 0.14), transparent 36%),
-        #222c38;
+      background: linear-gradient(
+        175deg,
+        color-mix(in srgb, #25303d 88%, var(--bg-cream) 12%) 0%,
+        color-mix(in srgb, #1e2833 85%, var(--bg-sage) 15%) 100%
+      );
     }
 
     [data-env="vinyl"] {
@@ -1076,7 +1393,11 @@
       --tint: rgba(238, 224, 215, 0.1); --hairline: rgba(238, 224, 215, 0.16);
     }
     [data-env="vinyl"] .env-bg {
-      background: radial-gradient(circle at 50% 42%, rgba(201, 153, 156, 0.15), transparent 58%), #322726;
+      background: linear-gradient(
+        175deg,
+        color-mix(in srgb, #362a29 88%, var(--bg-cream) 12%) 0%,
+        color-mix(in srgb, #2d2322 86%, var(--bg-sage) 14%) 100%
+      );
     }
 
     [data-env="train"] {
@@ -1085,7 +1406,11 @@
       --tint: rgba(221, 229, 240, 0.1); --hairline: rgba(221, 229, 240, 0.16);
     }
     [data-env="train"] .env-bg {
-      background: linear-gradient(180deg, #1a2232, #24314a);
+      background: linear-gradient(
+        175deg,
+        color-mix(in srgb, #1e283a 88%, var(--bg-cream) 12%) 0%,
+        color-mix(in srgb, #233048 84%, var(--bg-sage) 16%) 100%
+      );
     }
 
     /* =====================================================================
@@ -1177,7 +1502,7 @@
     #tp-steam.is-on { opacity: 0.55; }
 
     /* =====================================================================
-       8. SESSION SUMMARY & HISTORY (calm translucent cards)
+       8. [BACKGROUND] SESSION SUMMARY & HISTORY (frosted glass cards)
        ===================================================================== */
     .calm-card {
       width: 100%;
@@ -1185,8 +1510,12 @@
       margin: 24px auto 32px;
       padding: 36px 30px;
       border-radius: 28px;
-      background: var(--surface);
-      backdrop-filter: blur(12px);
+      /* [BACKGROUND] Frosted glass summary card: warm off-white fill, 20px blur, thin border, single soft diffused shadow */
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
       display: flex;
       flex-direction: column;
       gap: 22px;
@@ -1296,6 +1625,7 @@
       transition: opacity 2000ms var(--ease-slow), filter 2000ms var(--ease-slow), background 900ms var(--ease-slow);
     }
     body.is-ending .env-bg { filter: brightness(0.76) saturate(0.84); }
+    body.is-ending .bg-pools { opacity: 0.45; }
     body.is-ending .env-canvas { opacity: 0.45; }
     body.is-ending .timer-footer,
     body.is-ending .edge-bar,
@@ -1385,8 +1715,12 @@
     .reflect-card {
       padding: 30px 26px;
       border-radius: 26px;
-      background: var(--surface);
-      backdrop-filter: blur(12px);
+      /* [BACKGROUND] Frosted glass summary panel: warm off-white fill, 20px blur, thin border, single soft diffused shadow */
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
       display: flex;
       flex-direction: column;
       gap: 24px;
@@ -1503,6 +1837,9 @@
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation: none !important; transition-duration: 120ms !important; }
+      /* [BACKGROUND] Stop drifting gradients and light pools and show static gradient cleanly */
+      .bg-base-gradient, .env-bg, .fp-bg-gradient { background-position: 50% 35% !important; }
+      .bg-pool { transform: none !important; }
       /* [FRONT-PAGE] Show static completed title, underline, and mood pills cleanly */
       .fp-chunk, .home-sub, .mood-pill { opacity: 1 !important; transform: none !important; }
       .fp-feel-line { transform: scaleX(1) !important; }
@@ -1512,15 +1849,23 @@
 </head>
 <body>
   <div class="shell">
+    <!-- [BACKGROUND] Base cream-to-sage gradient, room tint, drifting light pools, rain/train canvas, warm light vignette & paper grain -->
+    <div class="bg-base-gradient" aria-hidden="true"></div>
     <div id="env-bg" class="env-bg" aria-hidden="true"></div>
+    <div id="env-cover-bg" class="env-cover-bg" aria-hidden="true"></div>
+    <div class="bg-pools" aria-hidden="true">
+      <div class="bg-pool bg-pool-1"></div>
+      <div class="bg-pool bg-pool-2"></div>
+      <div class="bg-pool bg-pool-3"></div>
+    </div>
     <canvas id="env-canvas" class="env-canvas" aria-hidden="true"></canvas>
+    <div class="bg-vignette" aria-hidden="true"></div>
+    <div class="bg-grain" aria-hidden="true"></div>
 
     <!-- START SCREEN: [FRONT-PAGE] LAYERED MOOD PICKER -->
     <section id="screen-moods" class="screen is-active is-visible" data-tod="morning" aria-label="How does your mind feel right now">
-      <!-- [FRONT-PAGE] Slow shifting time-of-day gradient -->
+      <!-- [FRONT-PAGE] [BACKGROUND] Slow shifting time-of-day gradient -->
       <div class="fp-bg-gradient" aria-hidden="true"></div>
-      <!-- [FRONT-PAGE] Faint paper grain overlay -->
-      <div class="fp-grain" aria-hidden="true"></div>
 
       <!-- [FRONT-PAGE] Corner light orbs with subtle opposite-direction parallax -->
       <div id="fp-orb-parallax" class="fp-orb-parallax" aria-hidden="true">
@@ -1599,20 +1944,31 @@
         </div>
       </header>
 
-      <!-- [SPOTIFY] [AUDIO-HANDOFF] "Music" row with Room music toggle, Spotify track presets, active-source label & soft fallback -->
+      <!-- [SPOTIFY] [AUDIO-HANDOFF] "Music" row with Room music toggle, PKCE Spotify login, Web API search & playback -->
       <div id="music-row" class="music-row" role="group" aria-label="Music controls">
         <div class="music-controls-line">
           <span class="music-row-label">Music</span>
           <button type="button" class="music-pill is-selected" id="btn-room-music" aria-pressed="true">Room music: On</button>
-          <div id="spotify-tracks" class="music-tracks-line" role="group" aria-label="Spotify tracks for this mood"></div>
-          <button type="button" class="music-pill is-quiet" id="btn-spotify-connect" aria-expanded="false" aria-controls="spotify-token-box">Connect Spotify</button>
+          <button type="button" class="music-pill is-quiet" id="btn-spotify-connect">Connect Spotify</button>
+          <span id="spotify-connected-tag" class="spotify-connected-tag" hidden><span class="spotify-connected-dot" aria-hidden="true"></span>Connected to Spotify</span>
+          <button type="button" class="music-pill is-quiet" id="btn-spotify-disconnect" hidden>Disconnect</button>
+          <div id="spotify-playback-controls" class="spotify-playback-controls" role="group" aria-label="Spotify playback controls" hidden>
+            <button type="button" class="music-pill is-quiet" id="btn-sp-play">Play</button>
+            <button type="button" class="music-pill is-quiet" id="btn-sp-pause">Pause</button>
+            <button type="button" class="music-pill is-quiet" id="btn-sp-skip">Skip</button>
+          </div>
           <a id="link-spotify" class="music-pill is-quiet" href="https://open.spotify.com/search/deep%20focus%20music" target="_blank" rel="noopener">Find focused music on Spotify</a>
         </div>
-        <div id="spotify-token-box" class="spotify-token-box" hidden>
-          <label for="spotify-token-input" class="sr-only">Spotify Web Playback access token</label>
-          <input id="spotify-token-input" class="spotify-token-input" type="password" autocomplete="off" placeholder="Paste Spotify Web Playback token" />
-          <button type="button" class="music-pill is-quiet" id="btn-spotify-token-save">Use token</button>
-          <button type="button" class="music-pill is-quiet" id="btn-spotify-token-clear">Disconnect</button>
+        <div class="spotify-search-wrap">
+          <label for="spotify-search-input" class="spotify-search-label">Search Spotify for a song or mood</label>
+          <form id="spotify-search-form" class="spotify-search-form">
+            <input id="spotify-search-input" class="spotify-search-input" type="search" autocomplete="off" placeholder="Search Spotify for a song or mood" />
+            <button type="submit" class="music-pill is-quiet" id="btn-spotify-search">Search</button>
+          </form>
+        </div>
+        <div id="spotify-results" class="spotify-results" role="list" aria-label="Spotify track results" hidden></div>
+        <div id="spotify-embed-wrap" class="spotify-embed-wrap" hidden>
+          <iframe id="spotify-embed-frame" class="spotify-embed-frame" title="Spotify embedded track player" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
         </div>
         <div class="music-status-line">
           <span id="music-active-label" class="music-active-label" aria-live="polite">Playing: Room music.</span>
@@ -1855,7 +2211,18 @@
     const POMO_DEFAULT_WORK = 25;
     const POMO_DEFAULT_BREAK = 5;
     const POMO_CFG_KEY = "stillroom_pomo_cfg_v1";
-    /* [SPOTIFY] Search terms per mood & Room music toggle storage key */
+    /* [SPOTIFY] Spotify Web API PKCE config (public clientId, no client secret) */
+    const SPOTIFY = {
+      clientId: "50aa5938827a432ea9606a8843a14af7",
+      redirectUri: "https://khushidarak.github.io/stillroom/",
+      scopes: [
+        "user-read-private",
+        "user-read-playback-state",
+        "user-modify-playback-state",
+        "streaming"
+      ]
+    };
+    /* [SPOTIFY] Mood search suggestions & storage keys */
     const MOOD_SEARCH = {
       focused: "deep focus music",
       tired: "slow acoustic chill",
@@ -1864,17 +2231,22 @@
       calm: "gentle piano",
       playful: "lo-fi beats"
     };
-    /* [AUDIO-HANDOFF] Mood-matched Spotify track presets for Web Playback SDK */
-    const MOOD_TRACKS = {
-      focused:  [{ title: "Weightless Part 1", uri: "spotify:track:6kkwzB6hXLIONkEk9JciA6" }, { title: "Clair de Lune", uri: "spotify:track:6kf7ZCJJE9S3S7j8eW1g7A" }],
-      tired:    [{ title: "River Flows in You", uri: "spotify:track:27u7t9d7ZQoyjsCROHuicH" }, { title: "Avril 14th", uri: "spotify:track:2MZSXhq4XDJWu6coGoXX1V" }],
-      anxious:  [{ title: "An Ending (Ascent)", uri: "spotify:track:1vgSaC0BPlL6LEm4Xsx59J" }, { title: "Nuvole Bianche", uri: "spotify:track:3weNRklVDqb4Rr5MhKBR3D" }],
-      restless: [{ title: "Intro", uri: "spotify:track:0bXpmJyHHYPk6QBFj25bYF" }, { title: "Experience", uri: "spotify:track:1BncfTJAWxrsxyT9culBrj" }],
-      calm:     [{ title: "Gymnopedie No. 1", uri: "spotify:track:5NGtFXVpXSvwunEIGeviY3" }, { title: "Spiegel im Spiegel", uri: "spotify:track:7zHd9LxIZB8WKosSWN9Umj" }],
-      playful:  [{ title: "Aruarian Dance", uri: "spotify:track:5yY9lUy8nbvjM1Uyo1Uqoc" }, { title: "Warmth", uri: "spotify:track:4w0qW0uK8E8R0c1Q6K8w1N" }]
+    /* [SPOTIFY] Base RGB palettes per room for gentle cover-art blending */
+    const ROOM_PALETTE_BASE = {
+      dusk:      { top: [29, 38, 53],   bot: [25, 34, 48],   isDark: true },
+      washi:     { top: [242, 237, 227], bot: [232, 224, 210], isDark: false },
+      brutalist: { top: [49, 48, 44],   bot: [43, 42, 39],   isDark: true },
+      forest:    { top: [200, 210, 197], bot: [235, 227, 209], isDark: false },
+      blueprint: { top: [57, 44, 37],   bot: [49, 38, 32],   isDark: true },
+      espresso:  { top: [46, 36, 31],   bot: [38, 30, 26],   isDark: true },
+      circuit:   { top: [37, 58, 46],   bot: [29, 47, 36],   isDark: true },
+      rainy:     { top: [37, 48, 61],   bot: [30, 40, 51],   isDark: true },
+      vinyl:     { top: [54, 42, 41],   bot: [45, 35, 34],   isDark: true },
+      train:     { top: [30, 40, 58],   bot: [35, 48, 72],   isDark: true }
     };
     const ROOM_MUSIC_KEY = "stillroom_room_music_v1";
-    const SPOTIFY_TOKEN_KEY = "stillroom_spotify_token_v1";
+    const SPOTIFY_AUTH_KEY = "stillroom_spotify_auth_v1";
+    const SPOTIFY_PKCE_KEY = "stillroom_spotify_pkce_v1";
     const STORAGE_KEY = "stillroom_calm_v1";
     const POMO_TODAY_KEY = "stillroom_pomo_today_v1";
     const REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1968,15 +2340,32 @@
       setRoomMusicOn(on) {
         try { localStorage.setItem(ROOM_MUSIC_KEY, on ? "true" : "false"); } catch {}
       },
-      /* [AUDIO-HANDOFF] Optional session-scoped Spotify Web Playback token (never hardcoded) */
-      getSpotifyToken() {
-        try { return sessionStorage.getItem(SPOTIFY_TOKEN_KEY) || ""; } catch { return ""; }
-      },
-      setSpotifyToken(token) {
+      /* [SPOTIFY] Persist PKCE OAuth tokens in localStorage & temporary verifier in sessionStorage */
+      getSpotifyAuth() {
         try {
-          if (token) sessionStorage.setItem(SPOTIFY_TOKEN_KEY, String(token).trim());
-          else sessionStorage.removeItem(SPOTIFY_TOKEN_KEY);
+          const raw = JSON.parse(localStorage.getItem(SPOTIFY_AUTH_KEY) || "null");
+          if (raw && typeof raw.access_token === "string" && raw.access_token) return raw;
         } catch {}
+        return null;
+      },
+      setSpotifyAuth(auth) {
+        try {
+          if (auth && auth.access_token) localStorage.setItem(SPOTIFY_AUTH_KEY, JSON.stringify(auth));
+          else localStorage.removeItem(SPOTIFY_AUTH_KEY);
+        } catch {}
+      },
+      getSpotifyPkce() {
+        try { return JSON.parse(sessionStorage.getItem(SPOTIFY_PKCE_KEY) || "null"); } catch { return null; }
+      },
+      setSpotifyPkce(pkce) {
+        try {
+          if (pkce) sessionStorage.setItem(SPOTIFY_PKCE_KEY, JSON.stringify(pkce));
+          else sessionStorage.removeItem(SPOTIFY_PKCE_KEY);
+        } catch {}
+      },
+      clearSpotifyAll() {
+        try { localStorage.removeItem(SPOTIFY_AUTH_KEY); } catch {}
+        try { sessionStorage.removeItem(SPOTIFY_PKCE_KEY); } catch {}
       },
       clear() {
         try {
@@ -2461,7 +2850,10 @@
           const s = document.getElementById("f-sun");
           if (s) { s.setAttribute("cx", (140 + Math.cos(a)*114).toFixed(1)); s.setAttribute("cy", (112 - Math.sin(a)*82).toFixed(1)); }
           const bg = document.getElementById("env-bg");
-          if (bg) bg.style.background = `linear-gradient(to bottom, ${lerpRgb([184,196,184],[238,231,210],p)}, ${lerpRgb([214,218,206],[244,233,204],p)})`;
+          if (bg) {
+            bg.style.setProperty("--forest-top", `color-mix(in srgb, ${lerpRgb([184,196,184],[238,231,210],p)} 68%, var(--bg-cream) 32%)`);
+            bg.style.setProperty("--forest-bot", `color-mix(in srgb, ${lerpRgb([214,218,206],[244,233,204],p)} 66%, var(--bg-sage) 34%)`);
+          }
         }
       },
       blueprint: {
@@ -2601,10 +2993,14 @@
       tickId: null, summary: null, saved: false,
       breathing: false, breathTimers: [],
       endTimerId: null, endRitualDone: false,
-      /* [SPOTIFY] [AUDIO-HANDOFF] Audio source state & Spotify track selection */
+      /* [SPOTIFY] [AUDIO-HANDOFF] Audio source, PKCE session, track search & playback state */
       roomMusicOn: true,
       currentSource: "room",
       selectedTrack: null,
+      sessionTrack: null,
+      searchResults: [],
+      spotifyProfile: null,
+      searchingSpotify: false,
       audioPlaying: false,
       spotifyOpened: false
     };
@@ -2658,12 +3054,18 @@
         const inTimer = name === "timer";
         document.body.classList.toggle("in-timer", inTimer);
         document.body.classList.toggle("is-exhaling", inTimer && state.status === "paused");
+        document.body.classList.toggle("is-mood-night", name === "moods" && getTimePeriod() === "night");
         if (inTimer || applyTheme) {
           document.documentElement.setAttribute("data-env", state.envId);
           AmbientCanvas.set(ENVIRONMENTS[state.envId].visuals.canvas);
+          if (currentSource === "spotify" && state.selectedTrack && state.audioPlaying) {
+            CoverTint.apply(state.selectedTrack);
+          }
         } else {
           document.documentElement.removeAttribute("data-env");
-          $("env-bg").style.background = "";
+          $("env-bg").style.removeProperty("--forest-top");
+          $("env-bg").style.removeProperty("--forest-bot");
+          CoverTint.clear();
           AmbientCanvas.set(null);
         }
         next.classList.add("is-active");
@@ -2676,11 +3078,468 @@
     }
 
     /* =====================================================================
-       [AUDIO-HANDOFF] SINGLE AUDIO SOURCE CONTROLLER & SPOTIFY WEB PLAYBACK SDK
+       [SPOTIFY] PKCE OAUTH, WEB API SEARCH, COVER COLOR EXTRACTION & PLAYBACK
        ===================================================================== */
     let currentSource = "room";
     let player = null;
     let audioHandoffSeq = 0;
+
+    function safeSpotifyUrl(url) {
+      try {
+        const u = new URL(String(url || ""));
+        return u.protocol === "https:" ? u.href : "";
+      } catch {
+        return "";
+      }
+    }
+
+    /* [SPOTIFY] PKCE Login & Automatic Token Refresh (tokens stored only in localStorage/sessionStorage) */
+    const SpotifyAuth = {
+      refreshPromise: null,
+
+      isConnected() {
+        const auth = Store.getSpotifyAuth();
+        return Boolean(auth && auth.access_token);
+      },
+
+      randomString(len = 64) {
+        const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+        const bytes = new Uint8Array(len);
+        window.crypto.getRandomValues(bytes);
+        let out = "";
+        for (let i = 0; i < bytes.length; i++) out += chars[bytes[i] % chars.length];
+        return out;
+      },
+
+      async codeChallenge(verifier) {
+        const data = new TextEncoder().encode(verifier);
+        const digest = await window.crypto.subtle.digest("SHA-256", data);
+        const bytes = new Uint8Array(digest);
+        let bin = "";
+        for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+      },
+
+      async beginLogin() {
+        if (!window.crypto || !window.crypto.subtle) {
+          SpotifySDK.showSoftMessage("Spotify login needs a modern secure browser.");
+          return;
+        }
+        try {
+          const verifier = this.randomString(64);
+          const pkceState = this.randomString(24);
+          const challenge = await this.codeChallenge(verifier);
+          Store.setSpotifyPkce({
+            verifier,
+            state: pkceState,
+            envId: state.envId,
+            moodId: state.moodId
+          });
+          const params = new URLSearchParams({
+            client_id: SPOTIFY.clientId,
+            response_type: "code",
+            redirect_uri: SPOTIFY.redirectUri,
+            code_challenge_method: "S256",
+            code_challenge: challenge,
+            state: pkceState,
+            scope: SPOTIFY.scopes.join(" ")
+          });
+          window.location.assign(`https://accounts.spotify.com/authorize?${params.toString()}`);
+        } catch {
+          SpotifySDK.showSoftMessage("Couldn't start Spotify sign-in right now.");
+        }
+      },
+
+      async handleRedirectCallback() {
+        const params = new URLSearchParams(window.location.search || "");
+        const code = params.get("code");
+        const error = params.get("error");
+        const retState = params.get("state");
+        if (!code && !error) return null;
+
+        const cleanUrl = `${window.location.origin}${window.location.pathname}${window.location.hash || ""}`;
+        try { window.history.replaceState({}, document.title, cleanUrl); } catch {}
+
+        const savedPkce = Store.getSpotifyPkce();
+        Store.setSpotifyPkce(null);
+
+        if (error) {
+          return {
+            restoredRoom: savedPkce && savedPkce.envId ? savedPkce : null,
+            message: "Spotify sign-in was cancelled. You can connect anytime."
+          };
+        }
+
+        if (!savedPkce || !savedPkce.verifier || !retState || savedPkce.state !== retState) {
+          return {
+            restoredRoom: savedPkce && savedPkce.envId ? savedPkce : null,
+            message: "Spotify sign-in couldn't be verified. Please try connecting again."
+          };
+        }
+
+        try {
+          const body = new URLSearchParams({
+            client_id: SPOTIFY.clientId,
+            grant_type: "authorization_code",
+            code,
+            redirect_uri: SPOTIFY.redirectUri,
+            code_verifier: savedPkce.verifier
+          });
+          const res = await fetch("https://accounts.spotify.com/api/token", {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: body.toString()
+          });
+          if (!res.ok) {
+            return {
+              restoredRoom: savedPkce,
+              message: "Couldn't finish connecting to Spotify. Please try again."
+            };
+          }
+          const data = await res.json();
+          if (!data || !data.access_token) {
+            return {
+              restoredRoom: savedPkce,
+              message: "Couldn't finish connecting to Spotify. Please try again."
+            };
+          }
+          const expiresIn = Math.max(60, Number(data.expires_in) || 3600);
+          Store.setSpotifyAuth({
+            access_token: data.access_token,
+            refresh_token: data.refresh_token || "",
+            expires_at: Date.now() + expiresIn * 1000
+          });
+          return { restoredRoom: savedPkce, connected: true, message: "Connected to Spotify." };
+        } catch {
+          return {
+            restoredRoom: savedPkce,
+            message: "Couldn't reach Spotify to finish sign-in. Please check your connection."
+          };
+        }
+      },
+
+      async refreshAccessToken() {
+        if (this.refreshPromise) return this.refreshPromise;
+        const auth = Store.getSpotifyAuth();
+        if (!auth || !auth.refresh_token) {
+          Store.clearSpotifyAll();
+          state.spotifyProfile = null;
+          SpotifySDK.showSoftMessage("Your Spotify session expired. Please connect again.");
+          renderSpotifyShortcut();
+          return "";
+        }
+        this.refreshPromise = (async () => {
+          try {
+            const body = new URLSearchParams({
+              client_id: SPOTIFY.clientId,
+              grant_type: "refresh_token",
+              refresh_token: auth.refresh_token
+            });
+            const res = await fetch("https://accounts.spotify.com/api/token", {
+              method: "POST",
+              headers: { "Content-Type": "application/x-www-form-urlencoded" },
+              body: body.toString()
+            });
+            if (!res.ok) {
+              Store.clearSpotifyAll();
+              state.spotifyProfile = null;
+              SpotifySDK.showSoftMessage("Your Spotify session expired. Please connect again.");
+              renderSpotifyShortcut();
+              return "";
+            }
+            const data = await res.json();
+            if (!data || !data.access_token) return "";
+            const expiresIn = Math.max(60, Number(data.expires_in) || 3600);
+            Store.setSpotifyAuth({
+              access_token: data.access_token,
+              refresh_token: data.refresh_token || auth.refresh_token,
+              expires_at: Date.now() + expiresIn * 1000
+            });
+            renderSpotifyShortcut();
+            return data.access_token;
+          } catch {
+            SpotifySDK.showSoftMessage("Couldn't refresh Spotify right now. Room music stays available.");
+            return "";
+          } finally {
+            this.refreshPromise = null;
+          }
+        })();
+        return this.refreshPromise;
+      },
+
+      async getValidToken(forceRefresh = false) {
+        const auth = Store.getSpotifyAuth();
+        if (!auth || !auth.access_token) return "";
+        if (!forceRefresh && auth.expires_at && Date.now() < auth.expires_at - 60000) {
+          return auth.access_token;
+        }
+        return this.refreshAccessToken();
+      },
+
+      disconnect() {
+        Store.clearSpotifyAll();
+        state.spotifyProfile = null;
+        state.searchResults = [];
+        state.selectedTrack = null;
+        SpotifySDK.connectedToken = "";
+        SpotifySDK.lastUri = "";
+        SpotifySDK.deviceId = null;
+        if (player) {
+          try { player.disconnect(); } catch {}
+          player = null;
+        }
+        CoverTint.clear();
+        clearSpotifyEmbed();
+        if (currentSource === "spotify") {
+          switchAudioSource("room");
+        } else {
+          renderSpotifyShortcut();
+        }
+        SpotifySDK.showSoftMessage("Disconnected from Spotify.");
+      }
+    };
+
+    /* [SPOTIFY] Web API client (account profile & track search) */
+    const SpotifyAPI = {
+      async fetchWithAuth(url, options = {}) {
+        let token = await SpotifyAuth.getValidToken(false);
+        if (!token) return { ok: false, status: 401, needsAuth: true };
+        const doFetch = (tok) => fetch(url, {
+          ...options,
+          headers: {
+            ...(options.headers || {}),
+            Authorization: `Bearer ${tok}`
+          }
+        });
+        let res = await doFetch(token);
+        if (res.status === 401) {
+          token = await SpotifyAuth.getValidToken(true);
+          if (!token) return { ok: false, status: 401, needsAuth: true };
+          res = await doFetch(token);
+        }
+        return res;
+      },
+
+      async ensureProfile(force = false) {
+        if (state.spotifyProfile && !force) return state.spotifyProfile;
+        if (!SpotifyAuth.isConnected()) return null;
+        try {
+          const res = await this.fetchWithAuth("https://api.spotify.com/v1/me");
+          if (!res || !res.ok) return null;
+          const data = await res.json();
+          const product = String((data && data.product) || "open").toLowerCase();
+          state.spotifyProfile = {
+            product,
+            isPremium: product === "premium"
+          };
+          return state.spotifyProfile;
+        } catch {
+          return null;
+        }
+      },
+
+      async searchTracks(query) {
+        const q = String(query || "").trim();
+        if (!q) {
+          SpotifySDK.showSoftMessage("Type a song, artist, or mood to search Spotify.");
+          return;
+        }
+        if (!SpotifyAuth.isConnected()) {
+          SpotifySDK.showSoftMessage("Connect Spotify first to search tracks.");
+          return;
+        }
+        state.searchingSpotify = true;
+        renderSpotifyResults();
+        try {
+          await this.ensureProfile();
+          const endpoint = `https://api.spotify.com/v1/search?type=track&limit=5&q=${encodeURIComponent(q)}`;
+          const res = await this.fetchWithAuth(endpoint);
+          if (!res || res.needsAuth) {
+            state.searchResults = [];
+            SpotifySDK.showSoftMessage("Your Spotify session expired. Please connect again.");
+            renderSpotifyShortcut();
+            return;
+          }
+          if (!res.ok) {
+            SpotifySDK.showSoftMessage("Couldn't search Spotify right now. Try again in a moment.");
+            return;
+          }
+          const data = await res.json();
+          const items = data && data.tracks && Array.isArray(data.tracks.items) ? data.tracks.items : [];
+          state.searchResults = items.slice(0, 5).map((t) => {
+            const imgs = t && t.album && Array.isArray(t.album.images) ? t.album.images : [];
+            const pickImg = imgs[1] || imgs[0] || imgs[imgs.length - 1] || null;
+            return {
+              id: String(t.id || ""),
+              uri: String(t.uri || ""),
+              title: String(t.name || "Untitled track"),
+              artist: Array.isArray(t.artists) && t.artists.length
+                ? t.artists.map((a) => a && a.name).filter(Boolean).join(", ")
+                : "Unknown artist",
+              albumArt: pickImg ? safeSpotifyUrl(pickImg.url) : ""
+            };
+          }).filter((t) => t.id && t.uri);
+
+          if (!state.searchResults.length) {
+            SpotifySDK.showSoftMessage("No tracks matched that search. Try another word or mood.");
+          } else {
+            SpotifySDK.showSoftMessage("");
+          }
+        } catch {
+          SpotifySDK.showSoftMessage("Couldn't reach Spotify right now. Room music stays available.");
+        } finally {
+          state.searchingSpotify = false;
+          renderSpotifyResults();
+        }
+      }
+    };
+
+    /* [SPOTIFY] Extract 2–3 dominant colors from track cover art via <canvas> & fade room gradient over 1.5s */
+    const CoverTint = {
+      tokenSeq: 0,
+
+      mixRgb(base, tint, ratio) {
+        return [
+          clamp(Math.round(base[0] * (1 - ratio) + tint[0] * ratio), 14, 244),
+          clamp(Math.round(base[1] * (1 - ratio) + tint[1] * ratio), 14, 244),
+          clamp(Math.round(base[2] * (1 - ratio) + tint[2] * ratio), 14, 244)
+        ];
+      },
+
+      rgbStr(c, alpha = 1) {
+        return alpha < 1
+          ? `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${alpha.toFixed(2)})`
+          : `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
+      },
+
+      extractColors(url) {
+        return new Promise((resolve) => {
+          const safe = safeSpotifyUrl(url);
+          if (!safe) { resolve([]); return; }
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.referrerPolicy = "no-referrer";
+          const timeout = window.setTimeout(() => resolve([]), 4500);
+          img.onload = () => {
+            clearTimeout(timeout);
+            try {
+              const canvas = document.createElement("canvas");
+              const size = 24;
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext("2d", { willReadFrequently: true });
+              if (!ctx) { resolve([]); return; }
+              ctx.drawImage(img, 0, 0, size, size);
+              const { data } = ctx.getImageData(0, 0, size, size);
+              const buckets = new Map();
+              for (let i = 0; i < data.length; i += 4) {
+                const a = data[i + 3];
+                if (a < 180) continue;
+                const r = data[i], g = data[i + 1], b = data[i + 2];
+                const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                if (lum < 14 || lum > 242) continue; // skip near-pure black/white
+                const qr = Math.round(r / 28) * 28;
+                const qg = Math.round(g / 28) * 28;
+                const qb = Math.round(b / 28) * 28;
+                const key = `${qr},${qg},${qb}`;
+                const cur = buckets.get(key) || { rSum: 0, gSum: 0, bSum: 0, n: 0 };
+                cur.rSum += r; cur.gSum += g; cur.bSum += b; cur.n += 1;
+                buckets.set(key, cur);
+              }
+              const ranked = Array.from(buckets.values())
+                .sort((a, b) => b.n - a.n)
+                .map((b) => [
+                  clamp(Math.round(b.rSum / b.n), 18, 240),
+                  clamp(Math.round(b.gSum / b.n), 18, 240),
+                  clamp(Math.round(b.bSum / b.n), 18, 240)
+                ]);
+              const picked = [];
+              for (let i = 0; i < ranked.length && picked.length < 3; i++) {
+                const cand = ranked[i];
+                const distinct = picked.every((p) => {
+                  const dr = p[0] - cand[0], dg = p[1] - cand[1], db = p[2] - cand[2];
+                  return Math.sqrt(dr * dr + dg * dg + db * db) >= 48;
+                });
+                if (distinct) picked.push(cand);
+              }
+              if (picked.length === 1) {
+                picked.push([
+                  clamp(picked[0][0] + 18, 18, 240),
+                  clamp(picked[0][1] + 12, 18, 240),
+                  clamp(picked[0][2] + 16, 18, 240)
+                ]);
+              }
+              resolve(picked);
+            } catch {
+              resolve([]);
+            }
+          };
+          img.onerror = () => { clearTimeout(timeout); resolve([]); };
+          img.src = safe;
+        });
+      },
+
+      async apply(track) {
+        const layer = $("env-cover-bg");
+        if (!layer || !track || !track.albumArt) {
+          this.clear();
+          return;
+        }
+        const seq = ++this.tokenSeq;
+        const colors = await this.extractColors(track.albumArt);
+        if (seq !== this.tokenSeq) return;
+        if (!colors.length || currentSource !== "spotify") return;
+
+        const base = ROOM_PALETTE_BASE[state.envId] || ROOM_PALETTE_BASE.dusk;
+        const midBase = [
+          Math.round((base.top[0] + base.bot[0]) / 2),
+          Math.round((base.top[1] + base.bot[1]) / 2),
+          Math.round((base.top[2] + base.bot[2]) / 2)
+        ];
+        // Blend extracted dominant colors softly with room base so text contrast stays serene & readable
+        const strength = base.isDark ? 0.34 : 0.28;
+        const c1 = this.mixRgb(base.top, colors[0], strength);
+        const c2 = this.mixRgb(midBase, colors[1] || colors[0], strength * 0.9);
+        const c3 = this.mixRgb(base.bot, colors[2] || colors[1] || colors[0], strength);
+
+        layer.style.background = `linear-gradient(175deg, ${this.rgbStr(c1)} 0%, ${this.rgbStr(c2)} 52%, ${this.rgbStr(c3)} 100%)`;
+        const root = document.documentElement;
+        root.style.setProperty("--pool-1", this.rgbStr(colors[0], base.isDark ? 0.22 : 0.24));
+        root.style.setProperty("--pool-2", this.rgbStr(colors[1] || colors[0], base.isDark ? 0.16 : 0.18));
+        root.style.setProperty("--pool-3", this.rgbStr(colors[2] || colors[0], base.isDark ? 0.12 : 0.14));
+        requestAnimationFrame(() => {
+          if (seq === this.tokenSeq) layer.classList.add("is-on");
+        });
+      },
+
+      clear() {
+        this.tokenSeq += 1;
+        const layer = $("env-cover-bg");
+        if (layer) layer.classList.remove("is-on");
+        const root = document.documentElement;
+        root.style.removeProperty("--pool-1");
+        root.style.removeProperty("--pool-2");
+        root.style.removeProperty("--pool-3");
+      }
+    };
+
+    function clearSpotifyEmbed() {
+      const wrap = $("spotify-embed-wrap");
+      const frame = $("spotify-embed-frame");
+      if (wrap) wrap.hidden = true;
+      if (frame && frame.getAttribute("src")) frame.removeAttribute("src");
+    }
+
+    function showSpotifyEmbed(track) {
+      const wrap = $("spotify-embed-wrap");
+      const frame = $("spotify-embed-frame");
+      if (!wrap || !frame || !track || !track.id) return;
+      const targetSrc = `https://open.spotify.com/embed/track/${encodeURIComponent(track.id)}`;
+      if (frame.getAttribute("src") !== targetSrc) {
+        frame.src = targetSrc;
+      }
+      wrap.hidden = false;
+    }
 
     const SpotifySDK = {
       deviceId: null,
@@ -2704,21 +3563,21 @@
           el.hidden = true;
           el.textContent = "";
           this.softMsgTimer = null;
-        }, 7000);
+        }, 8000);
       },
 
       loadSDK() {
         if (window.Spotify && window.Spotify.Player) return Promise.resolve();
         if (navigator.onLine === false) {
-          return Promise.reject(new Error("Offline — Spotify needs an internet connection."));
+          return Promise.reject(new Error("offline"));
         }
         if (this.sdkPromise) return this.sdkPromise;
         this.sdkPromise = new Promise((resolve, reject) => {
           const prevReady = window.onSpotifyWebPlaybackSDKReady;
           const timeoutId = window.setTimeout(() => {
             this.sdkPromise = null;
-            reject(new Error("Spotify Web Playback SDK timed out."));
-          }, 6000);
+            reject(new Error("timeout"));
+          }, 7000);
           window.onSpotifyWebPlaybackSDKReady = () => {
             clearTimeout(timeoutId);
             if (typeof prevReady === "function") { try { prevReady(); } catch {} }
@@ -2733,7 +3592,7 @@
             s.onerror = () => {
               clearTimeout(timeoutId);
               this.sdkPromise = null;
-              reject(new Error("Couldn't load Spotify player offline or blocked."));
+              reject(new Error("load-error"));
             };
             document.head.appendChild(s);
           }
@@ -2742,9 +3601,9 @@
       },
 
       async ensurePlayer() {
-        const token = Store.getSpotifyToken();
+        const token = await SpotifyAuth.getValidToken();
         if (!token) {
-          return { ok: false, reason: "Couldn't play from Spotify (connect a Spotify Premium token first). Playing room music instead." };
+          return { ok: false, reason: "Connect Spotify to play tracks here. Playing room music instead." };
         }
         try {
           await this.loadSDK();
@@ -2752,9 +3611,9 @@
           return { ok: false, reason: "Couldn't reach Spotify right now. Playing room music instead." };
         }
         if (!window.Spotify || !window.Spotify.Player) {
-          return { ok: false, reason: "Spotify player isn't available here. Playing room music instead." };
+          return { ok: false, reason: "Spotify player isn't available in this browser. Playing room music instead." };
         }
-        if (player && this.connectedToken === token && this.deviceId) {
+        if (player && this.deviceId) {
           return { ok: true };
         }
         if (player) {
@@ -2772,12 +3631,14 @@
             resolve(res);
           };
           const readyTimeout = window.setTimeout(() => {
-            finish({ ok: false, reason: "Spotify device didn't become ready in time. Playing room music instead." });
-          }, 7000);
+            finish({ ok: false, reason: "Spotify player didn't become ready in time. Playing room music instead." });
+          }, 8000);
 
           player = new window.Spotify.Player({
             name: "Stillroom",
-            getOAuthToken: (cb) => cb(Store.getSpotifyToken()),
+            getOAuthToken: (cb) => {
+              SpotifyAuth.getValidToken().then((fresh) => cb(fresh || ""));
+            },
             volume: AudioEngine.vol
           });
           this.connectedToken = token;
@@ -2789,35 +3650,37 @@
           player.addListener("not_ready", () => {
             this.deviceId = null;
             if (currentSource === "spotify" && state.audioPlaying) {
-              handleSpotifyFailure("Spotify device went offline. Playing room music instead.");
+              handleSpotifyFailure("Spotify player went offline. Playing room music instead.");
             }
           });
           player.addListener("initialization_error", () => {
             this.deviceId = null;
             finish({ ok: false, reason: "Spotify playback isn't supported in this browser. Playing room music instead." });
           });
-          player.addListener("authentication_error", () => {
+          player.addListener("authentication_error", async () => {
             this.deviceId = null;
-            const msg = "Spotify token wasn't accepted or expired. Playing room music instead.";
-            finish({ ok: false, reason: msg });
-            if (currentSource === "spotify" && state.audioPlaying) handleSpotifyFailure(msg);
+            const refreshed = await SpotifyAuth.getValidToken(true);
+            if (!refreshed) {
+              const msg = "Your Spotify session expired. Please connect again.";
+              finish({ ok: false, reason: msg });
+              if (currentSource === "spotify" && state.audioPlaying) handleSpotifyFailure(msg);
+            }
           });
           player.addListener("account_error", () => {
             this.deviceId = null;
-            const msg = "Spotify Premium is needed for in-app playback. Playing room music instead.";
-            finish({ ok: false, reason: msg });
-            if (currentSource === "spotify" && state.audioPlaying) handleSpotifyFailure(msg);
+            state.spotifyProfile = { product: "free", isPremium: false };
+            finish({ ok: false, freeAccount: true });
           });
           player.addListener("playback_error", () => {
-            const msg = "Spotify couldn't play this track. Playing room music instead.";
+            const msg = "Spotify couldn't play that track. Playing room music instead.";
             finish({ ok: false, reason: msg });
             if (currentSource === "spotify" && state.audioPlaying) handleSpotifyFailure(msg);
           });
 
           player.connect().then((ok) => {
-            if (!ok) finish({ ok: false, reason: "Couldn't connect to Spotify. Playing room music instead." });
+            if (!ok) finish({ ok: false, reason: "Couldn't connect to Spotify playback. Playing room music instead." });
           }).catch(() => {
-            finish({ ok: false, reason: "Couldn't connect to Spotify. Playing room music instead." });
+            finish({ ok: false, reason: "Couldn't connect to Spotify playback. Playing room music instead." });
           });
         });
       },
@@ -2825,12 +3688,11 @@
       async play(track) {
         const ready = await this.ensurePlayer();
         if (!ready.ok) return ready;
-        const token = Store.getSpotifyToken();
+        const token = await SpotifyAuth.getValidToken();
         if (!token || !this.deviceId) {
-          return { ok: false, reason: "No active Spotify device found. Playing room music instead." };
+          return { ok: false, reason: "Spotify player isn't ready yet. Playing room music instead." };
         }
         try {
-          // If resuming the same track already loaded on this player, resume directly
           if (track && this.lastUri === track.uri && player) {
             const curState = await player.getCurrentState().catch(() => null);
             if (curState && curState.track_window && curState.track_window.current_track &&
@@ -2840,19 +3702,27 @@
             }
           }
           const body = track && track.uri ? JSON.stringify({ uris: [track.uri] }) : undefined;
-          const res = await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(this.deviceId)}`, {
+          const doPlay = (tok) => fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(this.deviceId)}`, {
             method: "PUT",
             headers: {
               "Content-Type": "application/json",
-              Authorization: `Bearer ${token}`
+              Authorization: `Bearer ${tok}`
             },
             body
           });
+          let res = await doPlay(token);
+          if (res.status === 401) {
+            const fresh = await SpotifyAuth.getValidToken(true);
+            if (fresh) res = await doPlay(fresh);
+          }
           if (!res.ok) {
-            if (res.status === 401) return { ok: false, reason: "Spotify token expired. Playing room music instead." };
-            if (res.status === 403) return { ok: false, reason: "Spotify Premium is needed for playback. Playing room music instead." };
+            if (res.status === 401) return { ok: false, reason: "Your Spotify session expired. Please connect again." };
+            if (res.status === 403) {
+              state.spotifyProfile = { product: "free", isPremium: false };
+              return { ok: false, freeAccount: true };
+            }
             if (res.status === 404) return { ok: false, reason: "No active Spotify device found. Playing room music instead." };
-            return { ok: false, reason: "Couldn't start Spotify playback. Playing room music instead." };
+            return { ok: false, reason: "Couldn't start Spotify playback right now. Playing room music instead." };
           }
           if (track && track.uri) this.lastUri = track.uri;
           return { ok: true };
@@ -2874,8 +3744,16 @@
       }
     };
 
-    /* [AUDIO-HANDOFF] Fallback helper when Spotify playback fails (not Premium, no device, missing/expired token) */
+    function activateFreeEmbedForTrack(track) {
+      SpotifySDK.showSoftMessage("Playback needs Spotify Premium. You can still search and see covers.");
+      showSpotifyEmbed(track);
+      state.audioPlaying = true;
+      renderSpotifyShortcut();
+    }
+
+    /* [AUDIO-HANDOFF] Fallback helper when Spotify playback fails */
     function handleSpotifyFailure(reason) {
+      CoverTint.clear();
       SpotifySDK.showSoftMessage(reason || "Couldn't play from Spotify. Playing room music instead.");
       return switchAudioSource("room");
     }
@@ -2890,6 +3768,10 @@
         if (target === "spotify") {
           await SpotifySDK.pause();
           if (seq !== audioHandoffSeq) return false;
+          if (action === "stop") {
+            CoverTint.clear();
+            clearSpotifyEmbed();
+          }
         } else {
           AudioEngine.stop(1.0);
         }
@@ -2907,17 +3789,36 @@
         state.currentSource = "spotify";
         state.roomMusicOn = false;
         Store.setRoomMusicOn(false);
-        if (!state.selectedTrack) {
-          const moodTracks = MOOD_TRACKS[state.moodId] || MOOD_TRACKS.calm;
-          state.selectedTrack = moodTracks[0];
+        if (!state.selectedTrack && state.searchResults.length) {
+          state.selectedTrack = state.searchResults[0];
         }
+        if (!state.selectedTrack) {
+          SpotifySDK.showSoftMessage("Search and pick a Spotify track to play.");
+          return switchAudioSource("room");
+        }
+
+        state.sessionTrack = { title: state.selectedTrack.title, artist: state.selectedTrack.artist };
         state.audioPlaying = true;
+        CoverTint.apply(state.selectedTrack);
         renderSpotifyShortcut();
 
-        // 3. Start Spotify playback (if it fails, fall back cleanly to room music)
+        // Check account type first; Free accounts see soft notice + Spotify embed
+        const profile = await SpotifyAPI.ensureProfile();
+        if (seq !== audioHandoffSeq) return false;
+        if (profile && !profile.isPremium) {
+          activateFreeEmbedForTrack(state.selectedTrack);
+          return true;
+        }
+
+        clearSpotifyEmbed();
+        // 3. Start Spotify playback (if Free account, show embed; otherwise fall back cleanly to room music)
         const res = await SpotifySDK.play(state.selectedTrack);
         if (seq !== audioHandoffSeq) return false;
         if (!res || !res.ok) {
+          if (res && res.freeAccount) {
+            activateFreeEmbedForTrack(state.selectedTrack);
+            return true;
+          }
           await handleSpotifyFailure(res && res.reason);
           return false;
         }
@@ -2930,6 +3831,8 @@
       // 1. Pause Spotify playback first through the Web Playback SDK (player.pause())
       await SpotifySDK.pause();
       if (seq !== audioHandoffSeq) return false;
+      clearSpotifyEmbed();
+      CoverTint.clear();
 
       // 2. Start the room music fading in over 2 seconds and set currentSource = "room"
       currentSource = "room";
@@ -2944,17 +3847,77 @@
       return true;
     }
 
-    /* [SPOTIFY] [AUDIO-HANDOFF] Update shortcut link, mood track buttons, Room music toggle & active-source label */
+    function skipSpotifyTrack() {
+      if (!state.searchResults.length) {
+        if (player && typeof player.nextTrack === "function") {
+          player.nextTrack().catch(() => {});
+        }
+        return;
+      }
+      const curIdx = state.selectedTrack
+        ? state.searchResults.findIndex((t) => t.uri === state.selectedTrack.uri)
+        : -1;
+      const nextIdx = (curIdx + 1) % state.searchResults.length;
+      state.selectedTrack = state.searchResults[nextIdx];
+      // [AUDIO-HANDOFF] Start the next track through switchAudioSource immediately
+      switchAudioSource("spotify");
+    }
+
+    function renderSpotifyResults() {
+      const box = $("spotify-results");
+      if (!box) return;
+      if (state.searchingSpotify) {
+        box.hidden = false;
+        box.innerHTML = `<div class="music-active-label" style="padding: 8px 12px;">Searching Spotify...</div>`;
+        return;
+      }
+      if (!state.searchResults.length) {
+        box.hidden = true;
+        box.innerHTML = "";
+        return;
+      }
+      box.hidden = false;
+      box.innerHTML = state.searchResults.slice(0, 5).map((t, idx) => {
+        const selected = state.selectedTrack && state.selectedTrack.uri === t.uri;
+        const coverHtml = t.albumArt
+          ? `<img class="spotify-cover" src="${esc(t.albumArt)}" alt="" loading="lazy" />`
+          : `<span class="spotify-cover" aria-hidden="true"></span>`;
+        return `<button type="button" role="listitem" class="spotify-result-item${selected ? " is-selected" : ""}" data-sp-idx="${idx}" aria-pressed="${selected}">
+          ${coverHtml}
+          <span class="spotify-track-meta">
+            <span class="spotify-track-title">${esc(t.title)}</span>
+            <span class="spotify-track-artist">${esc(t.artist)}</span>
+          </span>
+        </button>`;
+      }).join("");
+      box.querySelectorAll(".spotify-result-item").forEach((el) => {
+        el.addEventListener("click", () => {
+          const track = state.searchResults[parseInt(el.dataset.spIdx, 10)];
+          if (!track) return;
+          state.selectedTrack = track;
+          // [AUDIO-HANDOFF] Selecting a track routes immediately through switchAudioSource("spotify")
+          switchAudioSource("spotify");
+        });
+      });
+    }
+
+    /* [SPOTIFY] [AUDIO-HANDOFF] Update auth UI, search input, playback controls, Room music toggle & status */
     function renderSpotifyShortcut() {
       const link = $("link-spotify");
       const btn = $("btn-room-music");
       const soundToggle = $("btn-sound-toggle");
-      const tracksEl = $("spotify-tracks");
       const activeLabel = $("music-active-label");
       const connectBtn = $("btn-spotify-connect");
+      const connectedTag = $("spotify-connected-tag");
+      const disconnectBtn = $("btn-spotify-disconnect");
+      const pbControls = $("spotify-playback-controls");
+      const playBtn = $("btn-sp-play");
+      const pauseBtn = $("btn-sp-pause");
+      const skipBtn = $("btn-sp-skip");
       const mood = MOODS.find((m) => m.id === state.moodId);
       const moodName = (mood ? mood.name : state.moodId || "calm").toLowerCase();
-      const tracks = MOOD_TRACKS[state.moodId] || MOOD_TRACKS.calm;
+      const isConnected = SpotifyAuth.isConnected();
+      const isFree = Boolean(state.spotifyProfile && !state.spotifyProfile.isPremium);
 
       if (link) {
         link.href = getSpotifySearchUrl(state.moodId);
@@ -2972,29 +3935,30 @@
         soundToggle.textContent = (currentSource === "room" && state.roomMusicOn) ? "Sound on" : "Sound off";
         soundToggle.setAttribute("aria-pressed", String(currentSource === "room" && state.roomMusicOn));
       }
-      if (tracksEl) {
-        tracksEl.innerHTML = tracks.map((t, idx) => {
-          const on = currentSource === "spotify" && state.selectedTrack && state.selectedTrack.uri === t.uri;
-          return `<button type="button" class="music-pill spotify-track-btn${on ? " is-selected" : ""}" data-track-idx="${idx}" aria-pressed="${on}">${esc(t.title)}</button>`;
-        }).join("");
-        tracksEl.querySelectorAll(".spotify-track-btn").forEach((el) => {
-          el.addEventListener("click", () => {
-            const track = tracks[parseInt(el.dataset.trackIdx, 10)];
-            if (!track) return;
-            state.selectedTrack = track;
-            // [AUDIO-HANDOFF] Call switchAudioSource("spotify") immediately when a Spotify track is selected
-            switchAudioSource("spotify");
-          });
-        });
+      if (connectBtn) connectBtn.hidden = isConnected;
+      if (connectedTag) connectedTag.hidden = !isConnected;
+      if (disconnectBtn) disconnectBtn.hidden = !isConnected;
+
+      if (pbControls) {
+        const showControls = isConnected && !isFree && (currentSource === "spotify" || Boolean(state.selectedTrack));
+        pbControls.hidden = !showControls;
+        if (playBtn) playBtn.classList.toggle("is-selected", currentSource === "spotify" && state.audioPlaying && state.status !== "paused");
+        if (pauseBtn) pauseBtn.classList.toggle("is-selected", currentSource === "spotify" && (!state.audioPlaying || state.status === "paused"));
+        if (skipBtn) skipBtn.disabled = !state.searchResults.length;
       }
-      if (connectBtn) {
-        connectBtn.textContent = Store.getSpotifyToken() ? "Spotify connected" : "Connect Spotify";
-      }
+
+      renderSpotifyResults();
+
       if (activeLabel) {
         if (currentSource === "spotify" && state.selectedTrack) {
-          activeLabel.textContent = state.status === "paused"
-            ? `Paused: ${state.selectedTrack.title}`
-            : `Playing: ${state.selectedTrack.title}`;
+          const trackDesc = `${state.selectedTrack.title} — ${state.selectedTrack.artist}`;
+          if (isFree) {
+            activeLabel.textContent = `Selected: ${trackDesc}`;
+          } else {
+            activeLabel.textContent = (!state.audioPlaying || state.status === "paused")
+              ? `Paused: ${trackDesc}`
+              : `Playing: ${trackDesc}`;
+          }
         } else if (!state.roomMusicOn && currentSource === "room") {
           activeLabel.textContent = "Room music: Off";
         } else {
@@ -3020,11 +3984,17 @@
     function openRoom(envId, moodId = null) {
       const env = ENVIRONMENTS[envId]; if (!env) return;
       const switching = state.envId !== envId;
+      const prevMood = state.moodId;
       state.envId = envId;
       state.moodId = (moodId || env.moods[0]).toLowerCase();
       if (switching) {
         state.spotifyOpened = false;
         if (currentSource !== "spotify") state.selectedTrack = null;
+      }
+
+      const searchInput = $("spotify-search-input");
+      if (searchInput && (switching || prevMood !== state.moodId || !searchInput.value.trim())) {
+        searchInput.value = MOOD_SEARCH[state.moodId] || MOOD_SEARCH.calm;
       }
 
       renderSpotifyShortcut();
@@ -3033,7 +4003,8 @@
         else if (state.roomMusicOn) switchAudioSource("room");
         else switchAudioSource("room", "stop");
       }
-      $("env-bg").style.background = "";
+      $("env-bg").style.removeProperty("--forest-top");
+      $("env-bg").style.removeProperty("--forest-bot");
       Stages[env.timer.key].mount($("stage-visual"));
       renderPomoDots();
       syncButtons(); refreshStage();
@@ -3126,6 +4097,9 @@
       if (state.status === "idle" || state.status === "done") {
         state.segMs = 0; state.totalMs = 0; state.pomoPhase = "work"; state.round = 1;
         state.pomoCount = 0; state.endRitualDone = false; state.spotifyOpened = false;
+        state.sessionTrack = currentSource === "spotify" && state.selectedTrack
+          ? { title: state.selectedTrack.title, artist: state.selectedTrack.artist }
+          : null;
       }
       state.status = "running"; state.segStart = performance.now();
       document.body.classList.remove("is-exhaling");
@@ -3222,10 +4196,11 @@
     function makeSummary() {
       const env = ENVIRONMENTS[state.envId];
       const mood = MOODS.find((m) => m.id === state.moodId);
-      /* [SPOTIFY] [AUDIO-HANDOFF] Record whether Room music or Spotify was used */
-      const musicLabel = currentSource === "spotify" && state.selectedTrack
-        ? `Spotify: ${state.selectedTrack.title}`
-        : ((!state.roomMusicOn || state.spotifyOpened) ? "Spotify (external)" : "Room music");
+      /* [SPOTIFY] Record track title and artist in saved session, or "Room music" when none was played */
+      const played = state.sessionTrack || (currentSource === "spotify" && state.selectedTrack ? state.selectedTrack : null);
+      const musicLabel = played && played.title
+        ? `${played.title} — ${played.artist || "Unknown artist"}`
+        : "Room music";
       state.summary = {
         id: `s_${Date.now()}`, at: Date.now(),
         task: $("task-input").value.trim() || "Quiet session",
@@ -3543,6 +4518,7 @@
       const tod = getTimePeriod();
       const scr = $("screen-moods");
       if (scr) scr.setAttribute("data-tod", tod);
+      document.body.classList.toggle("is-mood-night", state.screen === "moods" && tod === "night");
       const cel = $("fp-celestial");
       if (!cel) return;
       if (tod === "night") {
@@ -3708,9 +4684,12 @@
       $("btn-timer-back").addEventListener("click", () => { cancelBreathing(); cancelEndRitual(); pause(); go("moods"); });
       $("btn-breath-skip").addEventListener("click", beginRunning);
 
-      /* [SPOTIFY] [AUDIO-HANDOFF] Restore persisted Room music toggle & wire audio source controls */
+      /* [SPOTIFY] [AUDIO-HANDOFF] Restore persisted Room music toggle & wire PKCE Spotify flow */
       state.roomMusicOn = Store.getRoomMusicOn();
       AudioEngine.setOn(state.roomMusicOn);
+      if ($("spotify-search-input")) {
+        $("spotify-search-input").value = MOOD_SEARCH[state.moodId] || MOOD_SEARCH.calm;
+      }
       renderSpotifyShortcut();
 
       $("btn-room-music").addEventListener("click", () => {
@@ -3719,33 +4698,41 @@
       });
       $("link-spotify").addEventListener("click", () => { state.spotifyOpened = true; });
 
-      /* [AUDIO-HANDOFF] Optional Spotify Web Playback token popover */
+      /* [SPOTIFY] PKCE Connect, Disconnect, Search & Play/Pause/Skip controls */
       $("btn-spotify-connect").addEventListener("click", () => {
-        const box = $("spotify-token-box");
-        const open = box.hidden;
-        box.hidden = !open;
-        $("btn-spotify-connect").setAttribute("aria-expanded", String(open));
-        if (open) {
-          $("spotify-token-input").value = Store.getSpotifyToken();
-          $("spotify-token-input").focus();
+        SpotifyAuth.beginLogin();
+      });
+      $("btn-spotify-disconnect").addEventListener("click", () => {
+        SpotifyAuth.disconnect();
+      });
+      $("spotify-search-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        SpotifyAPI.searchTracks($("spotify-search-input").value);
+      });
+      $("btn-sp-play").addEventListener("click", () => {
+        switchAudioSource("spotify");
+      });
+      $("btn-sp-pause").addEventListener("click", () => {
+        switchAudioSource("spotify", "pause");
+      });
+      $("btn-sp-skip").addEventListener("click", () => {
+        skipSpotifyTrack();
+      });
+
+      // Handle OAuth PKCE callback if returning from Spotify authorize
+      SpotifyAuth.handleRedirectCallback().then(async (cb) => {
+        if (cb) {
+          if (cb.connected) await SpotifyAPI.ensureProfile(true);
+          if (cb.restoredRoom && cb.restoredRoom.envId) {
+            openRoom(cb.restoredRoom.envId, cb.restoredRoom.moodId || null);
+          } else {
+            renderSpotifyShortcut();
+          }
+          if (cb.message) SpotifySDK.showSoftMessage(cb.message);
+        } else if (SpotifyAuth.isConnected()) {
+          await SpotifyAPI.ensureProfile();
+          renderSpotifyShortcut();
         }
-      });
-      $("btn-spotify-token-save").addEventListener("click", () => {
-        const tok = $("spotify-token-input").value.trim();
-        Store.setSpotifyToken(tok);
-        $("spotify-token-box").hidden = true;
-        $("btn-spotify-connect").setAttribute("aria-expanded", "false");
-        renderSpotifyShortcut();
-        SpotifySDK.showSoftMessage(tok ? "Spotify token saved for this session. Pick a track to play." : "");
-      });
-      $("btn-spotify-token-clear").addEventListener("click", () => {
-        Store.setSpotifyToken("");
-        $("spotify-token-input").value = "";
-        $("spotify-token-box").hidden = true;
-        $("btn-spotify-connect").setAttribute("aria-expanded", "false");
-        if (player) { try { player.disconnect(); } catch {} player = null; SpotifySDK.deviceId = null; }
-        if (currentSource === "spotify") switchAudioSource("room");
-        else renderSpotifyShortcut();
       });
 
       $("btn-sound-pop").addEventListener("click", (e) => {
@@ -3818,6 +4805,7 @@
       $("btn-again").addEventListener("click", () => {
         state.status = "idle"; state.segMs = 0; state.totalMs = 0; state.pomoCount = 0;
         state.pomoPhase = "work"; state.round = 1; state.endRitualDone = false;
+        state.sessionTrack = null;
         $("complete-whisper").textContent = ""; syncButtons(); refreshStage(); go("timer", true);
       });
       $("btn-sum-home").addEventListener("click", () => go("moods"));
