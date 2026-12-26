@@ -1,0 +1,3832 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Stillroom — Quiet Study Timer</title>
+  <meta name="description" content="A quiet, offline single-file study timer with six moods, ten soothing environments, gentle animated companions, and soft Web Audio music." />
+  <meta property="og:title" content="Stillroom — Quiet Study Timer" />
+  <meta property="og:description" content="A quiet, offline study timer with ten calm rooms and soft generated music." />
+  <meta property="og:type" content="website" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    /* =====================================================================
+       1. SOFT TOKENS & CALM RESET (no pure black or pure white anywhere)
+       ===================================================================== */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #efeae2;
+      --bg-soft: #e6dfd4;
+      --surface: rgba(246, 242, 235, 0.72);
+      --text: #3a3631;
+      --muted: #767067;
+      --accent: #7f9482;
+      --accent-ink: #f4f0e8;
+      --tint: rgba(58, 54, 49, 0.08);
+      --hairline: rgba(58, 54, 49, 0.12);
+      --font: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+      --ease-slow: cubic-bezier(0.37, 0, 0.63, 1);
+      --dur: 720ms;
+    }
+
+    html, body {
+      min-height: 100%;
+      width: 100%;
+      overflow-x: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-weight: 300;
+      font-size: 16px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 850ms var(--ease-slow), color 750ms var(--ease-slow);
+    }
+
+    button, input, textarea { font: inherit; color: inherit; }
+    button { background: none; border: none; cursor: pointer; touch-action: manipulation; }
+    button:focus-visible, input:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0,0,0,0); white-space: nowrap;
+    }
+
+    /* =====================================================================
+       2. AMBIENT LAYER & SCREEN FADES (600–900ms gentle ease-in-out)
+       ===================================================================== */
+    .shell {
+      position: relative;
+      min-height: 100svh;
+      display: flex;
+      flex-direction: column;
+      isolation: isolate;
+    }
+
+    .env-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 880ms var(--ease-slow), background 900ms var(--ease-slow);
+    }
+    body.in-timer .env-bg { opacity: 1; }
+
+    .env-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 900ms var(--ease-slow);
+    }
+    body.in-timer .env-canvas.is-on { opacity: 1; }
+
+    .screen {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      opacity: 0;
+      transition: opacity var(--dur) var(--ease-slow);
+    }
+    .screen.is-active { display: flex; }
+    .screen.is-visible { opacity: 1; }
+
+    /* =====================================================================
+       3. [FRONT-PAGE] LAYERED START SCENE & MOOD PICKER
+       ===================================================================== */
+    #screen-moods {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      /* Default (morning) soft palette — no pure black or pure white */
+      --fp-ink: #38332c;
+      --fp-muted: #6c645a;
+      --fp-accent: #7f9482;
+      --fp-pill-a: rgba(247, 241, 232, 0.86);
+      --fp-pill-b: rgba(226, 223, 212, 0.56);
+      --fp-pill-hover-a: rgba(249, 244, 236, 0.94);
+      --fp-pill-hover-b: rgba(212, 221, 210, 0.72);
+      --fp-pill-glow: rgba(216, 189, 146, 0.34);
+      --fp-shadow: rgba(68, 58, 46, 0.14);
+      --fp-ripple: rgba(127, 148, 130, 0.28);
+      --fp-orb-1: rgba(238, 206, 168, 0.52);
+      --fp-orb-2: rgba(182, 201, 184, 0.46);
+      --fp-orb-3: rgba(173, 191, 211, 0.42);
+      --fp-hill-far: rgba(154, 166, 158, 0.26);
+      --fp-hill-near: rgba(118, 130, 122, 0.28);
+      --fp-mist: rgba(243, 238, 229, 0.46);
+      --fp-speck: rgba(246, 240, 226, 0.82);
+      --fp-sky: linear-gradient(125deg, #f3e9d8 0%, #e4ebe2 34%, #d6e1ea 68%, #f2e5d4 100%);
+      color: var(--fp-ink);
+    }
+
+    /* [FRONT-PAGE] Time-of-day palettes: morning, afternoon, night */
+    #screen-moods[data-tod="afternoon"] {
+      --fp-ink: #3a3228;
+      --fp-muted: #706353;
+      --fp-accent: #b0885a;
+      --fp-pill-a: rgba(247, 240, 227, 0.86);
+      --fp-pill-b: rgba(231, 216, 195, 0.56);
+      --fp-pill-hover-a: rgba(250, 243, 232, 0.94);
+      --fp-pill-hover-b: rgba(226, 214, 192, 0.72);
+      --fp-pill-glow: rgba(214, 167, 108, 0.36);
+      --fp-shadow: rgba(74, 56, 36, 0.15);
+      --fp-ripple: rgba(176, 136, 90, 0.26);
+      --fp-orb-1: rgba(232, 186, 128, 0.46);
+      --fp-orb-2: rgba(183, 196, 178, 0.42);
+      --fp-orb-3: rgba(164, 182, 204, 0.42);
+      --fp-hill-far: rgba(150, 146, 136, 0.24);
+      --fp-hill-near: rgba(114, 106, 94, 0.28);
+      --fp-mist: rgba(244, 235, 218, 0.42);
+      --fp-speck: rgba(248, 236, 208, 0.82);
+      --fp-sky: linear-gradient(125deg, #efe1c9 0%, #e7d9bf 32%, #d5ddd6 66%, #c8d4e0 100%);
+    }
+
+    #screen-moods[data-tod="night"] {
+      --fp-ink: #e4e1d8;
+      --fp-muted: #a6aec0;
+      --fp-accent: #c9ae83;
+      --fp-pill-a: rgba(54, 65, 86, 0.74);
+      --fp-pill-b: rgba(36, 44, 62, 0.56);
+      --fp-pill-hover-a: rgba(66, 79, 102, 0.86);
+      --fp-pill-hover-b: rgba(46, 56, 78, 0.68);
+      --fp-pill-glow: rgba(196, 172, 126, 0.28);
+      --fp-shadow: rgba(14, 18, 28, 0.42);
+      --fp-ripple: rgba(201, 174, 131, 0.28);
+      --fp-orb-1: rgba(96, 118, 152, 0.42);
+      --fp-orb-2: rgba(92, 116, 108, 0.34);
+      --fp-orb-3: rgba(188, 164, 126, 0.22);
+      --fp-hill-far: rgba(30, 36, 52, 0.58);
+      --fp-hill-near: rgba(20, 26, 38, 0.76);
+      --fp-mist: rgba(118, 132, 156, 0.16);
+      --fp-speck: rgba(232, 224, 198, 0.66);
+      --fp-sky: linear-gradient(125deg, #222a3a 0%, #2b3847 34%, #2c3b3d 68%, #343746 100%);
+    }
+
+    /* [FRONT-PAGE] Slow 30s shifting gradient layer (excluded from 3-element cap) */
+    .fp-bg-gradient {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: var(--fp-sky);
+      background-size: 240% 240%;
+      animation: fpSkyShift 30s var(--ease-slow) infinite alternate;
+    }
+
+    /* [FRONT-PAGE] Faint paper grain texture (inline SVG noise, zero external files) */
+    .fp-grain {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      opacity: 0.055;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.9'/%3E%3C/svg%3E");
+    }
+
+    /* [FRONT-PAGE] Parallax wrapper for large blurred corner orbs (Element 1) */
+    .fp-orb-parallax {
+      position: absolute;
+      inset: -8%;
+      z-index: 1;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .fp-orb-drift {
+      position: absolute;
+      inset: 0;
+      animation: fpOrbDrift 42s var(--ease-slow) infinite alternate;
+    }
+    .fp-orb {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(78px);
+      opacity: 0.85;
+    }
+    .fp-orb-a { width: min(52vw, 520px); height: min(52vw, 520px); top: -14%; left: -12%; background: var(--fp-orb-1); }
+    .fp-orb-b { width: min(46vw, 460px); height: min(46vw, 460px); top: -10%; right: -14%; background: var(--fp-orb-2); }
+    .fp-orb-c { width: min(48vw, 480px); height: min(48vw, 480px); bottom: -18%; left: 18%; background: var(--fp-orb-3); }
+
+    /* [FRONT-PAGE] Parallax wrapper for ~20 tiny drifting specks of light (Element 2) */
+    .fp-particles-parallax {
+      position: absolute;
+      inset: -4%;
+      z-index: 2;
+      pointer-events: none;
+      will-change: transform;
+    }
+    .fp-particles-drift {
+      position: absolute;
+      inset: 0;
+      animation: fpParticleField 34s var(--ease-slow) infinite alternate;
+    }
+    .fp-speck {
+      position: absolute;
+      border-radius: 999px;
+      background: var(--fp-speck);
+      box-shadow: 0 0 8px var(--fp-speck);
+      opacity: var(--o, 0.42);
+    }
+
+    /* [FRONT-PAGE] Soft horizon hills silhouette & bottom drifting mist (Element 3) */
+    .fp-horizon {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: clamp(110px, 20vh, 210px);
+      z-index: 2;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .fp-hills-svg {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .fp-hill-far { fill: var(--fp-hill-far); }
+    .fp-hill-near { fill: var(--fp-hill-near); }
+    .fp-mist-band {
+      position: absolute;
+      left: -18%;
+      right: -18%;
+      bottom: -8px;
+      height: 68%;
+      background:
+        radial-gradient(ellipse 46% 62% at 24% 86%, var(--fp-mist), transparent 72%),
+        radial-gradient(ellipse 52% 68% at 74% 80%, var(--fp-mist), transparent 74%);
+      filter: blur(18px);
+      animation: fpMistDrift 32s var(--ease-slow) infinite alternate;
+      will-change: transform;
+    }
+
+    /* [FRONT-PAGE] Foreground content stack */
+    .mood-home {
+      position: relative;
+      z-index: 4;
+      flex: 1;
+      width: 100%;
+      max-width: 740px;
+      margin: 0 auto;
+      padding: 48px 24px 64px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 28px;
+    }
+
+    .fp-title-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .fp-title-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* [FRONT-PAGE] Tiny time-of-day sun / moon icon with soft rotating ring */
+    .fp-celestial {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      display: grid;
+      place-items: center;
+      color: var(--fp-accent);
+      opacity: 0.9;
+    }
+    .fp-celestial svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .fp-ring-text {
+      transform-origin: 18px 18px;
+      opacity: 0.55;
+      transition: transform 900ms var(--ease-slow);
+    }
+    .fp-title-row:hover .fp-ring-text { transform: rotate(28deg); }
+
+    /* [FRONT-PAGE] Title letter-group reveal (~1.2s on load) + "feel" underline */
+    .home-title {
+      font-size: clamp(1.85rem, 4.6vw, 2.75rem);
+      font-weight: 300;
+      letter-spacing: -0.015em;
+      line-height: 1.24;
+      color: var(--fp-ink);
+    }
+    .fp-chunk {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(8px);
+      animation: fpChunkIn 680ms var(--ease-slow) forwards;
+      animation-delay: calc(var(--i, 0) * 85ms);
+    }
+    .fp-feel-word {
+      position: relative;
+      display: inline-block;
+    }
+    .fp-feel-line {
+      position: absolute;
+      left: -2px;
+      right: -2px;
+      bottom: 2px;
+      height: 1.5px;
+      border-radius: 99px;
+      background: var(--fp-accent);
+      opacity: 0.78;
+      transform: scaleX(0);
+      transform-origin: left center;
+      animation: fpUnderlineDraw 760ms var(--ease-slow) 520ms forwards;
+    }
+
+    .home-sub {
+      font-size: 0.98rem;
+      color: var(--fp-muted);
+      opacity: 0;
+      animation: fpSoftFade 720ms var(--ease-slow) 920ms forwards;
+    }
+
+    /* [FRONT-PAGE] Six mood cards with staggered entrance, soft glow, custom SVG icon, ripple */
+    .mood-orbit {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px 26px;
+      width: 100%;
+      max-width: 530px;
+      margin: 6px 0 0;
+    }
+
+    .mood-pill {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      max-width: 136px;
+      justify-self: center;
+      border-radius: 999px;
+      background: linear-gradient(145deg, var(--fp-pill-a), var(--fp-pill-b));
+      backdrop-filter: blur(10px);
+      color: var(--fp-ink);
+      box-shadow: 0 8px 26px -14px var(--fp-shadow), inset 0 1px 0 rgba(244, 240, 232, 0.24);
+      opacity: 1;
+      transform: none;
+      animation: fpPillEnter 680ms var(--ease-slow) backwards;
+      animation-delay: calc(var(--i, 0) * 120ms + 220ms);
+      transition: transform 620ms var(--ease-slow), box-shadow 620ms var(--ease-slow), background 620ms var(--ease-slow);
+    }
+
+    /* Inner clip container keeps tap ripples inside the circle without clipping outer glow */
+    .fp-ripple-layer {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    /* Subtle slow halo behind each pill (pulses gently every ~4s when active) */
+    .mood-pill::before {
+      content: "";
+      position: absolute;
+      inset: -12px;
+      border-radius: 999px;
+      background: radial-gradient(circle, var(--fp-pill-glow), transparent 68%);
+      opacity: 0.42;
+      z-index: -1;
+      pointer-events: none;
+      transition: opacity 620ms var(--ease-slow), transform 620ms var(--ease-slow);
+    }
+
+    .mood-pill:hover, .mood-pill:focus-visible {
+      transform: translateY(-5px) scale(1.03);
+      background: linear-gradient(145deg, var(--fp-pill-hover-a), var(--fp-pill-hover-b));
+      box-shadow: 0 18px 34px -16px var(--fp-shadow), 0 0 28px -8px var(--fp-pill-glow);
+    }
+    .mood-pill:hover::before, .mood-pill:focus-visible::before {
+      opacity: 0.88;
+      animation: fpGlowPulse 4s var(--ease-slow) infinite;
+    }
+    .mood-pill.is-soft-glow::before {
+      animation: fpGlowPulse 4s var(--ease-slow) infinite;
+    }
+
+    /* Single soft icon bob on hover / tap */
+    .mood-icon {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      color: var(--fp-ink);
+      opacity: 0.88;
+      pointer-events: none;
+    }
+    .mood-icon svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .mood-pill:hover .mood-icon, .mood-pill:focus-visible .mood-icon, .mood-pill.is-tapping .mood-icon {
+      animation: fpIconBob 640ms var(--ease-slow) 1;
+    }
+    .mood-label { font-size: 0.96rem; font-weight: 400; letter-spacing: 0.01em; pointer-events: none; }
+
+    /* [FRONT-PAGE] Per-mood custom micro-animations (triggered softly on hover / focus / tap to keep rest state serene) */
+    .mood-pill:hover .mi-flame, .mood-pill:focus-visible .mi-flame, .mood-pill.is-tapping .mi-flame {
+      transform-origin: 15px 15px;
+      animation: fpFlameFlicker 1.2s var(--ease-slow) infinite;
+    }
+    .mood-pill:hover .mi-leaf, .mood-pill:focus-visible .mi-leaf, .mood-pill.is-tapping .mi-leaf {
+      transform-origin: 15px 25px;
+      animation: fpLeafSway 2.4s var(--ease-slow) infinite;
+    }
+    .mood-pill:hover .mi-cloud, .mood-pill:focus-visible .mi-cloud, .mood-pill.is-tapping .mi-cloud {
+      animation: fpCloudDrift 2.6s var(--ease-slow) infinite;
+    }
+    .mood-pill:hover .mi-drop, .mood-pill:focus-visible .mi-drop, .mood-pill.is-tapping .mi-drop {
+      animation: fpDropFall 1.4s var(--ease-slow) infinite;
+    }
+    .mood-pill:hover .mi-drop.d2, .mood-pill:focus-visible .mi-drop.d2 { animation-delay: 0.35s; }
+    .mood-pill:hover .mi-drop.d3, .mood-pill:focus-visible .mi-drop.d3 { animation-delay: 0.7s; }
+    .mood-pill:hover .mi-train-light, .mood-pill:focus-visible .mi-train-light, .mood-pill.is-tapping .mi-train-light {
+      animation: fpTrainSweep 1.8s var(--ease-slow) infinite;
+    }
+    .mood-pill:hover .mi-wing, .mood-pill:focus-visible .mi-wing, .mood-pill.is-tapping .mi-wing {
+      transform-origin: 15px 17px;
+      animation: fpCraneUnfold 2.1s var(--ease-slow) infinite;
+    }
+    .mood-pill:hover .mi-phones, .mood-pill:focus-visible .mi-phones, .mood-pill.is-tapping .mi-phones {
+      transform-origin: 15px 16px;
+      animation: fpPhoneBob 1.3s var(--ease-slow) infinite;
+    }
+
+    /* [FRONT-PAGE] Tap ripple inside mood pill */
+    .fp-ripple {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      margin: -12px 0 0 -12px;
+      border-radius: 999px;
+      background: var(--fp-ripple);
+      transform: scale(0);
+      opacity: 0.9;
+      pointer-events: none;
+      animation: fpRippleOut 680ms var(--ease-slow) forwards;
+    }
+
+    .mood-whisper {
+      min-height: 1.8em;
+      font-size: 0.94rem;
+      font-style: italic;
+      color: var(--fp-muted);
+      transition: opacity 600ms var(--ease-slow);
+      max-width: 44ch;
+    }
+
+    .home-links {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 20px;
+      padding-top: 4px;
+    }
+    #screen-moods .quiet-link { color: var(--fp-muted); }
+    #screen-moods .quiet-link:hover { color: var(--fp-ink); border-bottom-color: currentColor; }
+
+    /* [FRONT-PAGE] Keyframes (calm, slow, zero flashing) */
+    @keyframes fpSkyShift {
+      0% { background-position: 0% 40%; }
+      50% { background-position: 100% 60%; }
+      100% { background-position: 20% 20%; }
+    }
+    @keyframes fpOrbDrift {
+      0% { transform: translate3d(-4%, -2%, 0); }
+      100% { transform: translate3d(16%, 6%, 0); }
+    }
+    @keyframes fpParticleField {
+      0% { transform: translate3d(-1.5%, 2%, 0); }
+      100% { transform: translate3d(2%, -3.5%, 0); }
+    }
+    @keyframes fpMistDrift {
+      0% { transform: translateX(-6%); }
+      100% { transform: translateX(6%); }
+    }
+    @keyframes fpChunkIn {
+      0% { opacity: 0; transform: translateY(8px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fpUnderlineDraw {
+      0% { transform: scaleX(0); }
+      100% { transform: scaleX(1); }
+    }
+    @keyframes fpSoftFade {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @keyframes fpPillEnter {
+      0% { opacity: 0; transform: translateY(14px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fpIconBob {
+      0%, 100% { transform: translateY(0); }
+      45% { transform: translateY(-4px); }
+    }
+    @keyframes fpFlameFlicker {
+      0%, 100% { transform: scaleY(1) rotate(-2deg); opacity: 0.92; }
+      50% { transform: scaleY(1.12) rotate(3deg); opacity: 1; }
+    }
+    @keyframes fpLeafSway {
+      0%, 100% { transform: rotate(-6deg); }
+      50% { transform: rotate(7deg); }
+    }
+    @keyframes fpCloudDrift {
+      0%, 100% { transform: translateX(-1.5px); }
+      50% { transform: translateX(1.5px); }
+    }
+    @keyframes fpDropFall {
+      0% { transform: translateY(0); opacity: 0.9; }
+      100% { transform: translateY(5px); opacity: 0; }
+    }
+    @keyframes fpTrainSweep {
+      0%, 100% { opacity: 0.55; transform: translateX(-2px); }
+      50% { opacity: 1; transform: translateX(2px); }
+    }
+    @keyframes fpCraneUnfold {
+      0%, 100% { transform: scaleY(0.84) rotate(0deg); }
+      50% { transform: scaleY(1.06) rotate(-8deg); }
+    }
+    @keyframes fpPhoneBob {
+      0%, 100% { transform: rotate(-3deg) translateY(0); }
+      50% { transform: rotate(3deg) translateY(-2px); }
+    }
+    @keyframes fpRippleOut {
+      0% { transform: scale(0); opacity: 0.72; }
+      100% { transform: scale(9.5); opacity: 0; }
+    }
+    @keyframes fpGlowPulse {
+      0%, 100% { opacity: 0.34; transform: scale(0.96); }
+      50% { opacity: 0.78; transform: scale(1.1); }
+    }
+
+    .quiet-link {
+      font-size: 0.92rem;
+      color: var(--muted);
+      min-height: 44px;
+      padding: 0 8px;
+      display: inline-flex;
+      align-items: center;
+      border-bottom: 1px solid transparent;
+      transition: color 620ms var(--ease-slow), border-color 620ms var(--ease-slow);
+    }
+    .quiet-link:hover { color: var(--text); border-bottom-color: var(--hairline); }
+
+    /* =====================================================================
+       4. BROWSE VIEW: SIMPLE SCROLLABLE LIST OF SOFT THUMBNAILS
+       ===================================================================== */
+    .edge-bar {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      z-index: 5;
+    }
+
+    .browse-wrap {
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 12px 24px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .browse-heading {
+      font-size: clamp(1.6rem, 3.5vw, 2.1rem);
+      font-weight: 300;
+      margin-bottom: 14px;
+    }
+
+    .room-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      padding: 12px 16px;
+      border-radius: 20px;
+      background: rgba(246, 242, 235, 0.56);
+      backdrop-filter: blur(6px);
+      text-align: left;
+      transition: background-color 650ms var(--ease-slow), transform 650ms var(--ease-slow);
+    }
+    .room-row:hover {
+      background: rgba(246, 242, 235, 0.9);
+      transform: translateX(4px);
+    }
+
+    .room-thumb {
+      width: 68px;
+      height: 52px;
+      border-radius: 14px;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .room-name { font-size: 1.06rem; font-weight: 400; }
+    .room-moods { font-size: 0.85rem; color: var(--muted); }
+
+    /* Soft thumbnail gradients (no pure black/white) */
+    .th-dusk { background: radial-gradient(circle at 50% 42%, rgba(217,179,124,0.5), transparent 60%), #212a3a; }
+    .th-washi { background: radial-gradient(circle at 68% 58%, rgba(186,108,96,0.28), transparent 46%), #ede6da; }
+    .th-brutalist { background: linear-gradient(135deg, #d7d2c6 0 55%, #b8b377 55% 100%); }
+    .th-forest { background: linear-gradient(to top, #7f9482 0 36%, #e7decb 100%); }
+    .th-blueprint { background: radial-gradient(circle at 50% 50%, rgba(235,226,214,0.16), transparent 60%), #3c2e27; }
+    .th-espresso { background: radial-gradient(circle at 50% 50%, #e8dcc8 0 32%, #bc9962 33% 52%, #312520 53% 100%); }
+    .th-circuit { background: radial-gradient(circle at 50% 50%, rgba(210,158,107,0.42), transparent 58%), #22382b; }
+    .th-rainy { background: radial-gradient(circle at 30% 40%, rgba(218,186,136,0.42), transparent 42%), #24303e; }
+    .th-vinyl { background: radial-gradient(circle at 50% 50%, #c9989c 0 28%, #3a2e2b 29% 100%); }
+    .th-train { background: linear-gradient(180deg, #1d2738, #283650); }
+
+    /* =====================================================================
+       5. TIMER SCREEN: LARGE CENTERED TIME, QUIET EDGES
+       ===================================================================== */
+    .task-soft-input {
+      width: 100%;
+      max-width: 280px;
+      text-align: center;
+      padding: 6px 10px;
+      min-height: 40px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--hairline);
+      font-size: 0.96rem;
+      color: var(--text);
+      transition: border-color 650ms var(--ease-slow);
+    }
+    .task-soft-input::placeholder { color: var(--muted); opacity: 0.85; }
+    .task-soft-input:focus { outline: none; border-bottom-color: var(--accent); }
+
+    /* Hidden-until-tapped sound & volume control */
+    .sound-corner { position: relative; display: flex; align-items: center; gap: 8px; }
+    .sound-pop {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      z-index: 20;
+      padding: 16px 18px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 210px;
+      opacity: 0;
+      transform: translateY(-6px);
+      pointer-events: none;
+      transition: opacity 620ms var(--ease-slow), transform 620ms var(--ease-slow);
+    }
+    .sound-pop.is-open { opacity: 1; transform: translateY(0); pointer-events: auto; }
+    .sound-range { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .sound-note { font-size: 0.76rem; color: var(--muted); line-height: 1.45; }
+
+    /* [SPOTIFY] [AUDIO-HANDOFF] Quiet "Music" row with source pills, active-source label & soft fallback note */
+    .music-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0 20px 6px;
+      position: relative;
+      z-index: 2;
+    }
+    .music-controls-line {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .music-row-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+    }
+    .music-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--tint);
+      color: var(--text);
+      font-size: 0.82rem;
+      text-decoration: none;
+      border: 1px solid var(--hairline);
+      transition: background 560ms var(--ease-slow), color 560ms var(--ease-slow), border-color 560ms var(--ease-slow), transform 560ms var(--ease-slow), opacity 560ms var(--ease-slow);
+    }
+    .music-pill:hover { opacity: 0.92; transform: translateY(-1px); }
+    .music-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .music-pill.is-selected {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: transparent;
+    }
+    .music-pill.is-quiet {
+      font-size: 0.78rem;
+      min-height: 30px;
+      padding: 0 12px;
+      color: var(--muted);
+    }
+    .music-tracks-line {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .music-status-line {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      min-height: 18px;
+    }
+    .music-active-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+      transition: opacity 600ms var(--ease-slow);
+    }
+    .music-soft-msg {
+      font-size: 0.76rem;
+      color: var(--accent);
+      max-width: 460px;
+      text-align: center;
+      line-height: 1.4;
+      transition: opacity 600ms var(--ease-slow);
+    }
+    .spotify-token-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      max-width: 480px;
+    }
+    .spotify-token-box[hidden] { display: none; }
+    .spotify-token-input {
+      background: var(--tint);
+      color: var(--text);
+      border: 1px solid var(--hairline);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      min-width: 210px;
+    }
+    .spotify-token-input:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .timer-center {
+      flex: 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 12px 24px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      text-align: center;
+      transition: opacity 800ms var(--ease-slow), transform 800ms var(--ease-slow);
+    }
+
+    /* Gentle exhale when paused */
+    body.is-exhaling .timer-center {
+      transform: scale(0.985);
+      opacity: 0.82;
+    }
+
+    .stage-visual {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      min-height: 220px;
+    }
+
+    .big-clock {
+      font-size: clamp(3.4rem, 11vw, 5.8rem);
+      font-weight: 300;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      transition: opacity 720ms var(--ease-slow);
+    }
+
+    .is-guess-hidden .big-clock { display: none; }
+    .guess-whisper { display: none; font-size: 1.5rem; font-style: italic; color: var(--muted); }
+    .is-guess-hidden .guess-whisper { display: block; }
+
+    .char-whisper {
+      font-size: 0.86rem;
+      font-style: italic;
+      color: var(--muted);
+      min-height: 1.3em;
+      transition: opacity 700ms var(--ease-slow);
+    }
+
+    /* Quiet bottom bar: mode text links + soft round transport buttons */
+    .timer-footer {
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 8px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .mode-options {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .mode-link {
+      font-size: 0.9rem;
+      color: var(--muted);
+      min-height: 40px;
+      padding: 0 4px;
+      border-bottom: 1px solid transparent;
+      transition: color 600ms var(--ease-slow), border-color 600ms var(--ease-slow);
+    }
+    .mode-link:hover { color: var(--text); }
+    .mode-link.is-active { color: var(--text); border-bottom-color: var(--accent); }
+
+    .mode-inline-cfg {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .mode-inline-cfg.is-open { display: flex; }
+
+    .soft-num {
+      width: 58px;
+      min-height: 36px;
+      text-align: center;
+      background: var(--tint);
+      border: 1px solid transparent;
+      border-radius: 12px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      transition: border-color 420ms var(--ease-slow), background-color 420ms var(--ease-slow), box-shadow 420ms var(--ease-slow);
+    }
+
+    /* [POMODORO] Editable Work / Break fields & brief invalid highlight */
+    .pomo-fields {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px 16px;
+    }
+    .pomo-field {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .soft-num.is-invalid {
+      border-color: rgba(196, 122, 102, 0.85);
+      background: rgba(196, 122, 102, 0.16);
+      box-shadow: 0 0 0 3px rgba(196, 122, 102, 0.18);
+    }
+    .pomo-phase-label {
+      font-size: 0.92rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0.88;
+      min-height: 1.3em;
+      transition: opacity 600ms var(--ease-slow), color 600ms var(--ease-slow);
+    }
+    .pomo-phase-label[hidden] { display: none; }
+    .pomo-note {
+      width: 100%;
+      text-align: center;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .round-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      min-height: 76px;
+    }
+
+    .round-btn {
+      width: 74px;
+      height: 74px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--accent);
+      color: var(--accent-ink);
+      transition: transform 680ms var(--ease-slow), opacity 680ms var(--ease-slow), background-color 680ms var(--ease-slow);
+    }
+    .round-btn:hover { transform: scale(1.04); opacity: 0.92; }
+    .round-btn:active { transform: scale(0.95); }
+
+    .round-btn.is-soft {
+      width: 62px;
+      height: 62px;
+      background: var(--tint);
+      color: var(--text);
+      backdrop-filter: blur(6px);
+    }
+
+    .complete-whisper {
+      font-size: 0.95rem;
+      font-style: italic;
+      color: var(--accent);
+      min-height: 1.3em;
+    }
+
+    /* =====================================================================
+       6. TEN SOOTHING ROOM PALETTES (no pure black or white)
+       ===================================================================== */
+    [data-env="dusk"] {
+      --bg: #1d2635; --surface: rgba(34, 44, 60, 0.82); --text: #eadbc1;
+      --muted: #b0a28b; --accent: #cfa66d; --accent-ink: #1f2736;
+      --tint: rgba(234, 219, 193, 0.1); --hairline: rgba(234, 219, 193, 0.18);
+    }
+    [data-env="dusk"] .env-bg {
+      background: radial-gradient(circle at 50% 44%, rgba(214, 168, 102, 0.2), transparent 55%), #1d2635;
+    }
+
+    [data-env="washi"] {
+      --bg: #eee8dd; --surface: rgba(244, 239, 230, 0.86); --text: #3a342e;
+      --muted: #786f64; --accent: #a96356; --accent-ink: #f4efe6;
+      --tint: rgba(58, 52, 46, 0.08); --hairline: rgba(58, 52, 46, 0.14);
+    }
+    [data-env="washi"] .env-bg {
+      background: linear-gradient(180deg, #f2ede3, #e9e1d4);
+    }
+
+    [data-env="brutalist"] {
+      --bg: #2d2c29; --surface: rgba(56, 54, 50, 0.84); --text: #ebe6dd;
+      --muted: #aba59b; --accent: #c2bd7d; --accent-ink: #2c2b28;
+      --tint: rgba(235, 230, 221, 0.1); --hairline: rgba(235, 230, 221, 0.16);
+    }
+    [data-env="brutalist"] .env-bg {
+      background: radial-gradient(circle at 50% 50%, rgba(194, 189, 125, 0.09), transparent 62%), #2d2c29;
+    }
+
+    [data-env="forest"] {
+      --bg: #cbd3c6; --surface: rgba(238, 234, 224, 0.78); --text: #2f3b32;
+      --muted: #5d6c60; --accent: #687f6c; --accent-ink: #f1ede4;
+      --tint: rgba(47, 59, 50, 0.08); --hairline: rgba(47, 59, 50, 0.14);
+    }
+    [data-env="forest"] .env-bg {
+      background: linear-gradient(to bottom, #c2ccc0, #eae2d1);
+    }
+
+    [data-env="blueprint"] {
+      --bg: #352923; --surface: rgba(62, 49, 42, 0.84); --text: #eae0d4;
+      --muted: #b6a596; --accent: #c7a98d; --accent-ink: #322620;
+      --tint: rgba(234, 224, 212, 0.1); --hairline: rgba(234, 224, 212, 0.18);
+    }
+    [data-env="blueprint"] .env-bg {
+      background: radial-gradient(circle at 50% 50%, rgba(234, 224, 212, 0.08), transparent 65%), #352923;
+    }
+
+    [data-env="espresso"] {
+      --bg: #2a211d; --surface: rgba(52, 41, 35, 0.84); --text: #eadfcf;
+      --muted: #b7a48c; --accent: #c4a068; --accent-ink: #29201b;
+      --tint: rgba(234, 223, 207, 0.1); --hairline: rgba(234, 223, 207, 0.16);
+    }
+    [data-env="espresso"] .env-bg {
+      background: radial-gradient(circle at 50% 42%, rgba(196, 160, 104, 0.16), transparent 58%), #2a211d;
+    }
+
+    [data-env="circuit"] {
+      --bg: #213429; --surface: rgba(39, 60, 48, 0.84); --text: #e6dac4;
+      --muted: #a4b7a9; --accent: #cf9c6a; --accent-ink: #1f3026;
+      --tint: rgba(230, 218, 196, 0.1); --hairline: rgba(230, 218, 196, 0.16);
+    }
+    [data-env="circuit"] .env-bg {
+      background: radial-gradient(circle at 50% 50%, rgba(62, 102, 78, 0.35), transparent 64%), #213429;
+    }
+
+    [data-env="rainy"] {
+      --bg: #222c38; --surface: rgba(40, 52, 66, 0.8); --text: #dee6ee;
+      --muted: #9eb0c2; --accent: #90adc4; --accent-ink: #1f2833;
+      --tint: rgba(222, 230, 238, 0.1); --hairline: rgba(222, 230, 238, 0.16);
+    }
+    [data-env="rainy"] .env-bg {
+      background:
+        radial-gradient(circle at 26% 32%, rgba(214, 182, 132, 0.16), transparent 34%),
+        radial-gradient(circle at 74% 44%, rgba(188, 138, 148, 0.14), transparent 36%),
+        #222c38;
+    }
+
+    [data-env="vinyl"] {
+      --bg: #322726; --surface: rgba(62, 48, 46, 0.82); --text: #eee0d7;
+      --muted: #c2a7a4; --accent: #c9999c; --accent-ink: #2f2422;
+      --tint: rgba(238, 224, 215, 0.1); --hairline: rgba(238, 224, 215, 0.16);
+    }
+    [data-env="vinyl"] .env-bg {
+      background: radial-gradient(circle at 50% 42%, rgba(201, 153, 156, 0.15), transparent 58%), #322726;
+    }
+
+    [data-env="train"] {
+      --bg: #1c2536; --surface: rgba(34, 44, 62, 0.82); --text: #dde5f0;
+      --muted: #94a5bd; --accent: #d4b07e; --accent-ink: #1a2333;
+      --tint: rgba(221, 229, 240, 0.1); --hairline: rgba(221, 229, 240, 0.16);
+    }
+    [data-env="train"] .env-bg {
+      background: linear-gradient(180deg, #1a2232, #24314a);
+    }
+
+    /* =====================================================================
+       7. SOFT ELEMENT & CHARACTER MOTION (slow, minimal, one focal motion)
+       ===================================================================== */
+    .char-svg { display: block; overflow: visible; transition: transform 850ms var(--ease-slow), opacity 800ms var(--ease-slow); }
+    .eye-shut { display: none; }
+    .is-paused .eye-open, .is-sleeping .eye-open { display: none; }
+    .is-paused .eye-shut, .is-sleeping .eye-shut { display: inline; }
+
+    /* Dusk candle */
+    .candle-wax {
+      width: 30px; height: 96px; border-radius: 10px 10px 4px 4px;
+      background: linear-gradient(90deg, #b9996b, #e8d5b2 45%, #a8875a);
+      transition: height 900ms var(--ease-slow);
+    }
+    .candle-flame {
+      width: 14px; height: 22px; margin: 0 auto 2px;
+      border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+      background: radial-gradient(circle at 50% 70%, #f3e4be, #d99f58 75%);
+      opacity: 0.9;
+      transition: opacity 850ms var(--ease-slow);
+    }
+
+    /* Soft Brutalist blocks */
+    .soft-blocks {
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px;
+      width: min(320px, 84vw);
+    }
+    .soft-block {
+      height: 16px; border-radius: 8px;
+      background: rgba(235, 230, 221, 0.14);
+      transition: background-color 850ms var(--ease-slow);
+    }
+    .soft-block.is-on { background: var(--accent); }
+
+    /* Rainy water trail */
+    .rain-col {
+      position: relative; width: 4px; height: 112px; border-radius: 99px;
+      background: rgba(222, 230, 238, 0.16); margin: 0 auto;
+    }
+    .rain-fill {
+      position: absolute; top: 0; left: 0; right: 0; height: 14px; border-radius: 99px;
+      background: linear-gradient(to bottom, rgba(162, 194, 220, 0.18), rgba(188, 214, 234, 0.72));
+      transition: height 850ms var(--ease-slow);
+    }
+
+    /* Vinyl disc */
+    .disc-soft {
+      width: 132px; height: 132px; border-radius: 999px;
+      background: repeating-radial-gradient(circle, #2a2120 0 3px, #372c2a 4px 7px);
+      display: grid; place-items: center; will-change: transform;
+    }
+    .disc-label {
+      width: 44px; height: 44px; border-radius: 999px; background: #c9999c;
+      color: #322726; font-size: 0.65rem; display: grid; place-items: center;
+    }
+
+    /* Night train faint window streaks */
+    .train-band {
+      width: min(320px, 86vw); height: 3px; border-radius: 99px;
+      background: rgba(221, 229, 240, 0.14); overflow: hidden;
+    }
+    .train-band-fill {
+      height: 100%; width: 0%; background: var(--accent);
+      opacity: 0.75; transition: width 850ms var(--ease-slow), opacity 850ms var(--ease-slow);
+    }
+
+    /* Gentle single-motion keyframes (only calm breathing / slow nod / rare flap) */
+    @keyframes calmBreath { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.035); } }
+    @keyframes rareFlap { 0%, 72%, 100% { transform: rotate(0deg); } 86% { transform: rotate(-22deg); } }
+    @keyframes calmNod { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+    @keyframes calmSway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+    @keyframes softBlink { 0%, 90%, 100% { opacity: 0; } 95% { opacity: 1; } }
+
+    .char-svg[data-anim="breath"] { animation: calmBreath 5s var(--ease-slow) infinite; transform-origin: center bottom; }
+    .char-svg[data-anim="flap"] .wing { animation: rareFlap 6.5s var(--ease-slow) infinite; transform-box: fill-box; transform-origin: center bottom; }
+    .char-svg[data-anim="nod"] .head { animation: calmNod 2.6s var(--ease-slow) infinite; }
+    .char-svg[data-anim="sway"] { animation: calmSway 4.8s var(--ease-slow) infinite; transform-origin: center bottom; }
+    .char-svg[data-anim="blink"] .lid { opacity: 0; animation: softBlink 6.2s var(--ease-slow) infinite; }
+    .char-svg.is-paused .lid { opacity: 1; animation: none; }
+    .char-svg[data-pose="mid"] { transform: scale(1.06, 0.94); }
+    .char-svg[data-pose="near"] { transform: translateY(-4px); }
+    .char-svg[data-pose="paused"] { transform: scale(0.95); opacity: 0.78; }
+    .char-svg[data-pose="stopped"] { transform: scale(0.96, 0.92); }
+    #washi-crane[data-pose="stopped"] { transform: scale(0.76, 0.54) translateY(8px); }
+    #bp-bird.is-sip { transform: rotate(-24deg) translateY(4px); }
+    #tp-steam { opacity: 0; transition: opacity 900ms var(--ease-slow); }
+    #tp-steam.is-on { opacity: 0.55; }
+
+    /* =====================================================================
+       8. SESSION SUMMARY & HISTORY (calm translucent cards)
+       ===================================================================== */
+    .calm-card {
+      width: 100%;
+      max-width: 540px;
+      margin: 24px auto 32px;
+      padding: 36px 30px;
+      border-radius: 28px;
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+
+    .summary-title { font-size: 1.75rem; font-weight: 300; }
+    .guess-line { font-size: 1.05rem; font-style: italic; color: var(--text); padding: 12px 16px; border-radius: 16px; background: var(--tint); }
+
+    .summary-rows {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px;
+      padding: 18px 0; border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline);
+    }
+    .s-label { font-size: 0.78rem; color: var(--muted); }
+    .s-val { font-size: 0.98rem; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+    .note-box {
+      width: 100%; min-height: 84px; padding: 14px 16px; border-radius: 16px;
+      border: none; background: var(--tint); color: var(--text); resize: vertical;
+    }
+    .note-box::placeholder { color: var(--muted); }
+
+    .summary-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .pill-btn {
+      min-height: 46px; padding: 0 24px; border-radius: 999px; font-size: 0.92rem;
+      background: var(--accent); color: var(--accent-ink);
+      transition: opacity 620ms var(--ease-slow), transform 620ms var(--ease-slow);
+    }
+    .pill-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .pill-btn.is-quiet { background: var(--tint); color: var(--text); }
+
+    .history-wrap { width: 100%; max-width: 540px; margin: 0 auto 56px; padding: 0 24px; }
+    .history-wrap.in-summary { padding: 0; }
+    .history-list { list-style: none; display: flex; flex-direction: column; }
+    .history-item {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+      padding: 16px 0; border-bottom: 1px solid var(--hairline);
+    }
+    .h-task { font-size: 0.98rem; }
+    .h-meta { font-size: 0.82rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .h-note { font-size: 0.86rem; font-style: italic; color: var(--muted); margin-top: 2px; }
+    .h-time { font-size: 0.92rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* =====================================================================
+       8B. BREATHING GUIDE, POMODORO DOTS, END RITUAL & WEEKLY REFLECTION
+       ===================================================================== */
+    .breath-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      padding: 28px;
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(14px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 720ms var(--ease-slow);
+    }
+    .breath-overlay.is-open { opacity: 1; pointer-events: auto; }
+
+    .breath-orb-wrap {
+      width: 210px;
+      height: 210px;
+      display: grid;
+      place-items: center;
+    }
+    .breath-circle {
+      width: 132px;
+      height: 132px;
+      border-radius: 999px;
+      background: radial-gradient(circle at 38% 36%,
+        color-mix(in srgb, var(--accent) 52%, var(--text) 14%),
+        color-mix(in srgb, var(--accent) 34%, transparent));
+      box-shadow: 0 0 48px color-mix(in srgb, var(--accent) 26%, transparent);
+      transform: scale(0.66);
+      opacity: 0.72;
+      transition: transform 4000ms cubic-bezier(0.37, 0, 0.63, 1), opacity 4000ms cubic-bezier(0.37, 0, 0.63, 1);
+      will-change: transform, opacity;
+    }
+    .breath-circle.is-inhale {
+      transform: scale(1.36);
+      opacity: 0.96;
+    }
+    .breath-prompt {
+      font-size: 1.25rem;
+      font-weight: 300;
+      letter-spacing: 0.02em;
+      color: var(--text);
+      min-height: 1.8em;
+      transition: opacity 600ms var(--ease-slow);
+    }
+    .breath-skip {
+      font-size: 0.88rem;
+      color: var(--muted);
+      min-height: 44px;
+      padding: 0 18px;
+      border-radius: 999px;
+      transition: color 600ms var(--ease-slow), background 600ms var(--ease-slow);
+    }
+    .breath-skip:hover { color: var(--text); background: var(--tint); }
+
+    /* End-of-session gentle 2-second dim */
+    .env-bg, .env-canvas, .timer-footer, .edge-bar, .big-clock, .char-whisper {
+      transition: opacity 2000ms var(--ease-slow), filter 2000ms var(--ease-slow), background 900ms var(--ease-slow);
+    }
+    body.is-ending .env-bg { filter: brightness(0.76) saturate(0.84); }
+    body.is-ending .env-canvas { opacity: 0.45; }
+    body.is-ending .timer-footer,
+    body.is-ending .edge-bar,
+    body.is-ending .big-clock { opacity: 0.28; }
+    body.is-ending .stage-visual { opacity: 0.86; }
+    body.is-ending .char-whisper { opacity: 0.9; }
+
+    /* Today's Pomodoro dot row */
+    .pomo-dots-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 20px;
+      opacity: 0.82;
+    }
+    .pomo-dots-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+    .pomo-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .pomo-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--tint);
+      border: 1px solid var(--hairline);
+      transition: background 700ms var(--ease-slow), transform 700ms var(--ease-slow), border-color 700ms var(--ease-slow);
+    }
+    .pomo-dot.is-done {
+      background: var(--accent);
+      border-color: transparent;
+      transform: scale(1.1);
+    }
+
+    /* End mood selector inside session summary */
+    .end-mood-block {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 4px;
+    }
+    .end-mood-label {
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .end-mood-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .end-mood-pill {
+      min-height: 40px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--tint);
+      color: var(--text);
+      font-size: 0.86rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 600ms var(--ease-slow), color 600ms var(--ease-slow), transform 600ms var(--ease-slow);
+    }
+    .end-mood-pill:hover { transform: translateY(-1px); }
+    .end-mood-pill.is-picked {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    /* Weekly reflection screen */
+    .reflect-wrap {
+      width: 100%;
+      max-width: 580px;
+      margin: 0 auto 64px;
+      padding: 12px 24px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .reflect-card {
+      padding: 30px 26px;
+      border-radius: 26px;
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .reflect-sentence {
+      font-size: 1.06rem;
+      font-weight: 300;
+      line-height: 1.65;
+      color: var(--text);
+      font-style: italic;
+    }
+    .week-bars {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
+      align-items: end;
+      height: 148px;
+      padding: 12px 4px 0;
+    }
+    .week-col {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .week-min {
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      min-height: 1.2em;
+    }
+    .week-bar-track {
+      width: 100%;
+      max-width: 34px;
+      height: 92px;
+      border-radius: 999px;
+      background: var(--tint);
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    .week-bar-fill {
+      width: 100%;
+      border-radius: 999px;
+      background: var(--accent);
+      opacity: 0.84;
+      min-height: 6px;
+      transition: height 820ms var(--ease-slow), opacity 820ms var(--ease-slow);
+    }
+    .week-bar-fill.is-zero {
+      background: var(--muted);
+      opacity: 0.25;
+      min-height: 5px;
+    }
+    .week-day {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    .week-day.is-today { color: var(--text); }
+
+    .reflect-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px 20px;
+      padding-top: 18px;
+      border-top: 1px solid var(--hairline);
+    }
+    .reflect-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 0 4px;
+    }
+    .clear-confirm {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .inline-btn {
+      min-height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--tint);
+      color: var(--text);
+      font-size: 0.84rem;
+      transition: opacity 600ms var(--ease-slow), background 600ms var(--ease-slow);
+    }
+    .inline-btn.is-soft-danger {
+      background: color-mix(in srgb, var(--accent) 26%, var(--surface));
+      color: var(--text);
+    }
+
+    /* =====================================================================
+       9. RESPONSIVE & REDUCED MOTION
+       ===================================================================== */
+    @media (max-width: 520px) {
+      .mood-orbit { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 300px; gap: 16px; }
+      .mood-pill { max-width: 124px; }
+      .fp-title-row { gap: 8px; }
+      .fp-celestial { width: 28px; height: 28px; }
+      .calm-card { padding: 26px 20px; border-radius: 22px; }
+      .summary-rows { grid-template-columns: 1fr; }
+      .edge-bar { padding: 12px 16px; }
+      .reflect-card { padding: 24px 18px; border-radius: 22px; }
+      .reflect-stats { grid-template-columns: 1fr; }
+      .week-bars { gap: 6px; height: 132px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition-duration: 120ms !important; }
+      /* [FRONT-PAGE] Show static completed title, underline, and mood pills cleanly */
+      .fp-chunk, .home-sub, .mood-pill { opacity: 1 !important; transform: none !important; }
+      .fp-feel-line { transform: scaleX(1) !important; }
+      .fp-orb-parallax, .fp-particles-parallax { transform: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div id="env-bg" class="env-bg" aria-hidden="true"></div>
+    <canvas id="env-canvas" class="env-canvas" aria-hidden="true"></canvas>
+
+    <!-- START SCREEN: [FRONT-PAGE] LAYERED MOOD PICKER -->
+    <section id="screen-moods" class="screen is-active is-visible" data-tod="morning" aria-label="How does your mind feel right now">
+      <!-- [FRONT-PAGE] Slow shifting time-of-day gradient -->
+      <div class="fp-bg-gradient" aria-hidden="true"></div>
+      <!-- [FRONT-PAGE] Faint paper grain overlay -->
+      <div class="fp-grain" aria-hidden="true"></div>
+
+      <!-- [FRONT-PAGE] Corner light orbs with subtle opposite-direction parallax -->
+      <div id="fp-orb-parallax" class="fp-orb-parallax" aria-hidden="true">
+        <div class="fp-orb-drift">
+          <div class="fp-orb fp-orb-a"></div>
+          <div class="fp-orb fp-orb-b"></div>
+          <div class="fp-orb fp-orb-c"></div>
+        </div>
+      </div>
+
+      <!-- [FRONT-PAGE] ~20 tiny drifting light specks behind content -->
+      <div id="fp-particles-parallax" class="fp-particles-parallax" aria-hidden="true">
+        <div id="fp-particles-drift" class="fp-particles-drift"></div>
+      </div>
+
+      <!-- [FRONT-PAGE] Soft horizon hills & drifting bottom mist -->
+      <div class="fp-horizon" aria-hidden="true">
+        <svg class="fp-hills-svg" viewBox="0 0 1440 220" preserveAspectRatio="none">
+          <path class="fp-hill-far" d="M0 148 Q 210 92, 430 132 T 910 116 T 1440 138 L1440 220 L0 220 Z" />
+          <path class="fp-hill-near" d="M0 176 Q 260 132, 540 166 T 1080 148 T 1440 170 L1440 220 L0 220 Z" />
+        </svg>
+        <div class="fp-mist-band"></div>
+      </div>
+
+      <main class="mood-home">
+        <div class="fp-title-wrap">
+          <div class="fp-title-row">
+            <span id="fp-celestial" class="fp-celestial" aria-hidden="true"></span>
+            <h1 class="home-title" aria-label="How does your mind feel right now?">
+              <span class="fp-chunk" style="--i:0">How</span>
+              <span class="fp-chunk" style="--i:1">does</span>
+              <span class="fp-chunk" style="--i:2">your</span>
+              <span class="fp-chunk" style="--i:3">mind</span>
+              <span class="fp-chunk fp-feel-word" style="--i:4">feel<span class="fp-feel-line" aria-hidden="true"></span></span>
+              <span class="fp-chunk" style="--i:5">right</span>
+              <span class="fp-chunk" style="--i:6">now?</span>
+            </h1>
+          </div>
+          <p class="home-sub">Choose a quiet room to begin.</p>
+        </div>
+        <div id="mood-grid" class="mood-orbit"></div>
+        <p id="mood-whisper" class="mood-whisper" aria-live="polite">&nbsp;</p>
+        <div class="home-links">
+          <button type="button" class="quiet-link" id="btn-browse">Browse all rooms</button>
+          <button type="button" class="quiet-link" id="btn-home-reflect">Weekly reflection</button>
+          <button type="button" class="quiet-link" id="btn-home-history">History</button>
+        </div>
+      </main>
+    </section>
+
+    <!-- BROWSE VIEW: ALL 10 ROOMS -->
+    <section id="screen-browse" class="screen" aria-label="Browse all rooms">
+      <header class="edge-bar">
+        <button type="button" class="quiet-link" id="btn-browse-back">Back</button>
+        <button type="button" class="quiet-link" id="btn-browse-history">History</button>
+      </header>
+      <main class="browse-wrap">
+        <h1 class="browse-heading">All rooms</h1>
+        <div id="room-list"></div>
+      </main>
+    </section>
+
+    <!-- TIMER SCREEN -->
+    <section id="screen-timer" class="screen" aria-label="Study room timer">
+      <header class="edge-bar">
+        <button type="button" class="quiet-link" id="btn-timer-back">Rooms</button>
+        <label for="task-input" class="sr-only">Task name</label>
+        <input id="task-input" class="task-soft-input" type="text" placeholder="Task (optional)" maxlength="80" />
+        <div class="sound-corner">
+          <button type="button" class="quiet-link" id="btn-sound-pop" aria-expanded="false" aria-controls="sound-pop">Sound</button>
+          <div id="sound-pop" class="sound-pop">
+            <button type="button" class="quiet-link" id="btn-sound-toggle" aria-pressed="true" style="min-height: 36px; padding: 0;">Sound on</button>
+            <label for="volume-slider" class="sr-only">Room music volume</label>
+            <input id="volume-slider" class="sound-range" type="range" min="0" max="100" value="55" />
+          </div>
+        </div>
+      </header>
+
+      <!-- [SPOTIFY] [AUDIO-HANDOFF] "Music" row with Room music toggle, Spotify track presets, active-source label & soft fallback -->
+      <div id="music-row" class="music-row" role="group" aria-label="Music controls">
+        <div class="music-controls-line">
+          <span class="music-row-label">Music</span>
+          <button type="button" class="music-pill is-selected" id="btn-room-music" aria-pressed="true">Room music: On</button>
+          <div id="spotify-tracks" class="music-tracks-line" role="group" aria-label="Spotify tracks for this mood"></div>
+          <button type="button" class="music-pill is-quiet" id="btn-spotify-connect" aria-expanded="false" aria-controls="spotify-token-box">Connect Spotify</button>
+          <a id="link-spotify" class="music-pill is-quiet" href="https://open.spotify.com/search/deep%20focus%20music" target="_blank" rel="noopener">Find focused music on Spotify</a>
+        </div>
+        <div id="spotify-token-box" class="spotify-token-box" hidden>
+          <label for="spotify-token-input" class="sr-only">Spotify Web Playback access token</label>
+          <input id="spotify-token-input" class="spotify-token-input" type="password" autocomplete="off" placeholder="Paste Spotify Web Playback token" />
+          <button type="button" class="music-pill is-quiet" id="btn-spotify-token-save">Use token</button>
+          <button type="button" class="music-pill is-quiet" id="btn-spotify-token-clear">Disconnect</button>
+        </div>
+        <div class="music-status-line">
+          <span id="music-active-label" class="music-active-label" aria-live="polite">Playing: Room music.</span>
+          <span id="music-soft-msg" class="music-soft-msg" role="status" aria-live="polite" hidden></span>
+        </div>
+      </div>
+
+      <main class="timer-center">
+        <div id="stage-visual" class="stage-visual"></div>
+        <div id="big-clock" class="big-clock tabular">00:00</div>
+        <!-- [POMODORO] On-screen phase indicator ("Work" / "Break") -->
+        <div id="pomo-phase-label" class="pomo-phase-label" role="status" aria-live="polite" hidden>Work</div>
+        <div id="guess-whisper" class="guess-whisper">Clock resting quietly</div>
+        <div id="char-whisper" class="char-whisper"></div>
+        <div id="complete-whisper" class="complete-whisper" role="status" aria-live="polite"></div>
+      </main>
+
+      <footer class="timer-footer">
+        <div class="mode-options" role="tablist" aria-label="Timer modes">
+          <button type="button" class="mode-link is-active" data-mode="stopwatch" role="tab" aria-selected="true">Stopwatch</button>
+          <button type="button" class="mode-link" data-mode="countdown" role="tab" aria-selected="false">Countdown</button>
+          <button type="button" class="mode-link" data-mode="pomodoro" role="tab" aria-selected="false">Pomodoro</button>
+          <button type="button" class="mode-link" data-mode="guess" role="tab" aria-selected="false">Guess</button>
+        </div>
+
+        <div id="cfg-countdown" class="mode-inline-cfg">
+          <label for="countdown-min">Minutes</label>
+          <input id="countdown-min" class="soft-num" type="number" min="1" max="180" value="25" />
+        </div>
+        <!-- [POMODORO] Editable Work & Break minute inputs (whole numbers 1–120) -->
+        <div id="cfg-pomodoro" class="mode-inline-cfg" style="flex-direction: column; gap: 6px;">
+          <div class="pomo-fields">
+            <label class="pomo-field" for="pomo-work-min">
+              <span>Work (min)</span>
+              <input id="pomo-work-min" class="soft-num" type="number" min="1" max="120" step="1" inputmode="numeric" value="25" />
+            </label>
+            <label class="pomo-field" for="pomo-break-min">
+              <span>Break (min)</span>
+              <input id="pomo-break-min" class="soft-num" type="number" min="1" max="120" step="1" inputmode="numeric" value="5" />
+            </label>
+          </div>
+          <span id="pomo-note" class="pomo-note">25 / 5 · Work · Round 1</span>
+        </div>
+        <div id="cfg-guess" class="mode-inline-cfg">
+          <label for="guess-min">Estimate</label>
+          <input id="guess-min" class="soft-num" type="number" min="0" max="180" value="5" />
+          <span>m</span>
+          <input id="guess-sec" class="soft-num" type="number" min="0" max="59" value="0" />
+          <span>s</span>
+        </div>
+
+        <div id="pomo-dots-wrap" class="pomo-dots-wrap" aria-live="polite">
+          <span class="pomo-dots-label">Today</span>
+          <div id="pomo-dots" class="pomo-dots"></div>
+        </div>
+
+        <div class="round-controls">
+          <button type="button" class="round-btn" id="btn-start">Start</button>
+          <button type="button" class="round-btn is-soft" id="btn-pause" hidden>Pause</button>
+          <button type="button" class="round-btn" id="btn-resume" hidden>Resume</button>
+          <button type="button" class="round-btn is-soft" id="btn-stop" hidden>Stop</button>
+          <button type="button" class="round-btn" id="btn-summary" hidden>Done</button>
+        </div>
+      </footer>
+
+      <!-- BREATHING GUIDE OVERLAY (before session starts) -->
+      <div id="breath-overlay" class="breath-overlay" role="dialog" aria-modal="true" aria-label="Breathing guide" aria-hidden="true">
+        <div class="breath-orb-wrap">
+          <div id="breath-circle" class="breath-circle"></div>
+        </div>
+        <div id="breath-prompt" class="breath-prompt" aria-live="polite">Breathe in</div>
+        <button type="button" class="breath-skip" id="btn-breath-skip">Skip</button>
+      </div>
+    </section>
+
+    <!-- SESSION SUMMARY -->
+    <section id="screen-summary" class="screen" aria-label="Session summary">
+      <header class="edge-bar">
+        <button type="button" class="quiet-link" id="btn-sum-home">Rooms</button>
+        <button type="button" class="quiet-link" id="btn-sum-timer">Return</button>
+      </header>
+      <main style="padding: 0 24px;">
+        <div class="calm-card">
+          <h1 class="summary-title">Session complete</h1>
+          <div id="guess-line" class="guess-line" hidden></div>
+          <div id="summary-rows" class="summary-rows"></div>
+          <div class="end-mood-block">
+            <div class="end-mood-label">How do you feel now?</div>
+            <div id="end-mood-row" class="end-mood-row" role="group" aria-label="Mood after session"></div>
+          </div>
+          <label for="summary-note" class="sr-only">Optional note</label>
+          <textarea id="summary-note" class="note-box" placeholder="Add a quiet note (optional)"></textarea>
+          <div class="summary-actions">
+            <button type="button" class="pill-btn" id="btn-save">Save session</button>
+            <button type="button" class="pill-btn is-quiet" id="btn-again">Begin again</button>
+            <span id="save-note" class="s-label" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+        <div class="history-wrap in-summary">
+          <ul id="summary-history" class="history-list"></ul>
+        </div>
+      </main>
+    </section>
+
+    <!-- WEEKLY REFLECTION -->
+    <section id="screen-reflect" class="screen" aria-label="Weekly reflection">
+      <header class="edge-bar">
+        <button type="button" class="quiet-link" id="btn-reflect-back">Back</button>
+        <button type="button" class="quiet-link" id="btn-reflect-history">History</button>
+      </header>
+      <main class="reflect-wrap">
+        <h1 class="browse-heading">Weekly reflection</h1>
+        <div class="reflect-card">
+          <div id="week-bars" class="week-bars" aria-label="Focus time for the last 7 days"></div>
+          <div id="reflect-stats" class="reflect-stats"></div>
+          <p id="reflect-sentence" class="reflect-sentence"></p>
+        </div>
+        <div class="reflect-footer">
+          <div id="reflect-clear-wrap">
+            <button type="button" class="quiet-link" id="btn-reflect-clear">Clear history</button>
+          </div>
+          <div id="reflect-clear-confirm" class="clear-confirm" hidden>
+            <span>Remove all saved sessions?</span>
+            <button type="button" class="inline-btn is-soft-danger" id="btn-reflect-confirm">Confirm</button>
+            <button type="button" class="inline-btn" id="btn-reflect-cancel">Cancel</button>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- STANDALONE HISTORY -->
+    <section id="screen-history" class="screen" aria-label="Session history">
+      <header class="edge-bar">
+        <button type="button" class="quiet-link" id="btn-hist-back">Back</button>
+        <div id="hist-clear-wrap">
+          <button type="button" class="quiet-link" id="btn-hist-clear">Clear history</button>
+        </div>
+        <div id="hist-clear-confirm" class="clear-confirm" hidden>
+          <span>Remove all?</span>
+          <button type="button" class="inline-btn is-soft-danger" id="btn-hist-confirm">Confirm</button>
+          <button type="button" class="inline-btn" id="btn-hist-cancel">Cancel</button>
+        </div>
+      </header>
+      <main class="history-wrap" style="padding-top: 12px;">
+        <h1 class="browse-heading">History</h1>
+        <ul id="standalone-history" class="history-list"></ul>
+        <p id="history-empty" class="room-moods" hidden>No saved sessions yet.</p>
+      </main>
+    </section>
+  </div>
+
+  <script>
+    /* =====================================================================
+       A. CONFIG: MOODS & SINGLE ENVIRONMENTS REGISTRY (4 parts per room)
+       Extend by adding one entry to ENVIRONMENTS + its music/render handler.
+       ===================================================================== */
+    const MOODS = [
+      { id: "focused", name: "Focused", icon: "🕯", desc: "A quiet desk and warm light for steady thought.", env: "dusk" },
+      { id: "tired", name: "Tired", icon: "🌿", desc: "Gentle light and an unhurried pace.", env: "forest" },
+      { id: "anxious", name: "Anxious", icon: "🌧", desc: "Soft rain and shelter while thoughts settle.", env: "rainy" },
+      { id: "restless", name: "Restless", icon: "🚆", desc: "A steady window rhythm to carry your focus.", env: "train" },
+      { id: "calm", name: "Calm", icon: "🍃", desc: "Open paper, faint wind, room to breathe.", env: "washi" },
+      { id: "playful", name: "Playful", icon: "🎧", desc: "A dusty-pink record turning softly.", env: "vinyl" }
+    ];
+
+    const ENVIRONMENTS = {
+      dusk: {
+        id: "dusk", name: "Dusk library", moods: ["Focused", "Calm"],
+        visuals: { thumb: "th-dusk", canvas: null },
+        character: { name: "Library cat", idle: "Curled gently on the books", mid: "Stirring softly halfway", near: "Resting by the low flame", paused: "Sleeping quietly", stopped: "Settled in peace" },
+        music: { key: "dusk", label: "Soft piano chords & low crackle" },
+        timer: { key: "dusk" }
+      },
+      washi: {
+        id: "washi", name: "Washi stationery", moods: ["Calm", "Playful"],
+        visuals: { thumb: "th-washi", canvas: null },
+        character: { name: "Paper crane", idle: "Flapping once in a while", mid: "Gliding calmly", near: "Almost home", paused: "Resting still", stopped: "Folded quietly" },
+        music: { key: "washi", label: "Soft wind chimes" },
+        timer: { key: "washi" }
+      },
+      brutalist: {
+        id: "brutalist", name: "Brutalist grid", moods: ["Focused", "Restless"],
+        visuals: { thumb: "th-brutalist", canvas: null },
+        character: { name: "Pixel robot", idle: "Nodding slowly", mid: "Halfway filled", near: "Nearly complete", paused: "Pausing softly", stopped: "Resting complete" },
+        music: { key: "brutalist", label: "Soft filtered pulse & light noise" },
+        timer: { key: "brutalist" }
+      },
+      forest: {
+        id: "forest", name: "Forest morning", moods: ["Tired", "Calm"],
+        visuals: { thumb: "th-forest", canvas: null },
+        character: { name: "Morning fox", idle: "Yawning at dawn", mid: "Waking gradually", near: "Awake in warm light", paused: "Napping by the hill", stopped: "Sitting calmly" },
+        music: { key: "forest", label: "Wind, distant chirps & slow pad" },
+        timer: { key: "forest" }
+      },
+      blueprint: {
+        id: "blueprint", name: "Blueprint café", moods: ["Focused", "Anxious"],
+        visuals: { thumb: "th-blueprint", canvas: null },
+        character: { name: "Café bird", idle: "Perched by the cup", mid: "Sipping at the milestone", near: "Almost finished", paused: "Resting quietly", stopped: "Content on the rim" },
+        music: { key: "blueprint", label: "Café hum, clinks & jazz chords" },
+        timer: { key: "blueprint" }
+      },
+      espresso: {
+        id: "espresso", name: "Espresso gauge", moods: ["Restless", "Playful"],
+        visuals: { thumb: "th-espresso", canvas: null },
+        character: { name: "Teapot mascot", idle: "Slow wisp of steam", mid: "Warming gently", near: "Sweet extraction", paused: "Cooling quietly", stopped: "Steamed to rest" },
+        music: { key: "espresso", label: "Gentle hiss, bubble & warm bass" },
+        timer: { key: "espresso" }
+      },
+      circuit: {
+        id: "circuit", name: "Circuit board", moods: ["Playful", "Focused"],
+        visuals: { thumb: "th-circuit", canvas: null },
+        character: { name: "Trace robot", idle: "Rolling slowly", mid: "Connecting halfway", near: "Reaching the core", paused: "Waiting on the line", stopped: "Circuit softly lit" },
+        music: { key: "circuit", label: "Low hum & slow synth melody" },
+        timer: { key: "circuit" }
+      },
+      rainy: {
+        id: "rainy", name: "Rainy window", moods: ["Tired", "Anxious"],
+        visuals: { thumb: "th-rainy", canvas: "rainy" },
+        character: { name: "Windowsill cat", idle: "Sleeping on the sill", mid: "Dreaming in the rain", near: "Stirring near the end", paused: "Curled tight", stopped: "Watching the glass" },
+        music: { key: "rainy", label: "Rain, distant thunder & lullaby" },
+        timer: { key: "rainy" }
+      },
+      vinyl: {
+        id: "vinyl", name: "Vinyl lo-fi", moods: ["Tired", "Playful"],
+        visuals: { thumb: "th-vinyl", canvas: null },
+        character: { name: "Headphone bear", idle: "Swaying softly", mid: "In the slow groove", near: "Last soft measures", paused: "Slowing to rest", stopped: "Resting happily" },
+        music: { key: "vinyl", label: "Slow lo-fi loop & crackle" },
+        timer: { key: "vinyl" }
+      },
+      train: {
+        id: "train", name: "Night train", moods: ["Restless", "Anxious"],
+        visuals: { thumb: "th-train", canvas: "train" },
+        character: { name: "Window owl", idle: "Blinking slowly", mid: "Watching distant lights", near: "Lights growing warmer", paused: "Dozing off softly", stopped: "Arrived quietly" },
+        music: { key: "train", label: "Gentle rhythm & ambient pad" },
+        timer: { key: "train" }
+      }
+    };
+
+    /* [POMODORO] Defaults & localStorage keys */
+    const POMO_DEFAULT_WORK = 25;
+    const POMO_DEFAULT_BREAK = 5;
+    const POMO_CFG_KEY = "stillroom_pomo_cfg_v1";
+    /* [SPOTIFY] Search terms per mood & Room music toggle storage key */
+    const MOOD_SEARCH = {
+      focused: "deep focus music",
+      tired: "slow acoustic chill",
+      anxious: "calm ambient",
+      restless: "upbeat focus",
+      calm: "gentle piano",
+      playful: "lo-fi beats"
+    };
+    /* [AUDIO-HANDOFF] Mood-matched Spotify track presets for Web Playback SDK */
+    const MOOD_TRACKS = {
+      focused:  [{ title: "Weightless Part 1", uri: "spotify:track:6kkwzB6hXLIONkEk9JciA6" }, { title: "Clair de Lune", uri: "spotify:track:6kf7ZCJJE9S3S7j8eW1g7A" }],
+      tired:    [{ title: "River Flows in You", uri: "spotify:track:27u7t9d7ZQoyjsCROHuicH" }, { title: "Avril 14th", uri: "spotify:track:2MZSXhq4XDJWu6coGoXX1V" }],
+      anxious:  [{ title: "An Ending (Ascent)", uri: "spotify:track:1vgSaC0BPlL6LEm4Xsx59J" }, { title: "Nuvole Bianche", uri: "spotify:track:3weNRklVDqb4Rr5MhKBR3D" }],
+      restless: [{ title: "Intro", uri: "spotify:track:0bXpmJyHHYPk6QBFj25bYF" }, { title: "Experience", uri: "spotify:track:1BncfTJAWxrsxyT9culBrj" }],
+      calm:     [{ title: "Gymnopedie No. 1", uri: "spotify:track:5NGtFXVpXSvwunEIGeviY3" }, { title: "Spiegel im Spiegel", uri: "spotify:track:7zHd9LxIZB8WKosSWN9Umj" }],
+      playful:  [{ title: "Aruarian Dance", uri: "spotify:track:5yY9lUy8nbvjM1Uyo1Uqoc" }, { title: "Warmth", uri: "spotify:track:4w0qW0uK8E8R0c1Q6K8w1N" }]
+    };
+    const ROOM_MUSIC_KEY = "stillroom_room_music_v1";
+    const SPOTIFY_TOKEN_KEY = "stillroom_spotify_token_v1";
+    const STORAGE_KEY = "stillroom_calm_v1";
+    const POMO_TODAY_KEY = "stillroom_pomo_today_v1";
+    const REDUCED = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    /* =====================================================================
+       B. HELPERS & LOCAL STORAGE
+       ===================================================================== */
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const pad2 = (n) => String(Math.floor(Math.max(0, n))).padStart(2, "0");
+    const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    function fmtClock(ms, roundUp = false) {
+      const clamped = Math.max(0, ms);
+      const s = roundUp ? Math.ceil(clamped / 1000) : Math.floor(clamped / 1000);
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+      return h > 0 ? `${h}:${pad2(m)}:${pad2(sec)}` : `${pad2(m)}:${pad2(sec)}`;
+    }
+
+    function fmtWords(ms) {
+      const total = Math.round(Math.max(0, ms) / 1000);
+      if (!total) return "0 seconds";
+      const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+      const out = [];
+      if (h) out.push(`${h} ${h === 1 ? "hour" : "hours"}`);
+      if (m) out.push(`${m} ${m === 1 ? "minute" : "minutes"}`);
+      if (s && !h) out.push(`${s} ${s === 1 ? "second" : "seconds"}`);
+      return out.join(" ");
+    }
+
+    function fmtGuess(actualMs, plannedMs) {
+      const diff = Math.round(actualMs / 1000) - Math.round(plannedMs / 1000);
+      if (diff === 0) return "You stopped right on time.";
+      const label = fmtWords(Math.abs(diff) * 1000);
+      return diff < 0 ? `You stopped ${label} early.` : `You ran ${label} over.`;
+    }
+
+    function lerpRgb(a, b, t) {
+      const k = clamp(t, 0, 1);
+      return `rgb(${Math.round(a[0] + (b[0] - a[0]) * k)},${Math.round(a[1] + (b[1] - a[1]) * k)},${Math.round(a[2] + (b[2] - a[2]) * k)})`;
+    }
+
+    function dayKey(ts = Date.now()) {
+      const d = new Date(ts);
+      return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    }
+
+    const Store = {
+      load() {
+        try { const v = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); return Array.isArray(v) ? v : []; }
+        catch { return []; }
+      },
+      add(entry) {
+        try { const list = [entry, ...this.load()].slice(0, 150); localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); return true; }
+        catch { return false; }
+      },
+      getPomosToday() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(POMO_TODAY_KEY) || "null");
+          if (raw && raw.date === dayKey()) return Math.max(0, Number(raw.count) || 0);
+        } catch {}
+        return 0;
+      },
+      addPomoToday() {
+        const next = this.getPomosToday() + 1;
+        try { localStorage.setItem(POMO_TODAY_KEY, JSON.stringify({ date: dayKey(), count: next })); } catch {}
+        return next;
+      },
+      /* [POMODORO] Persist chosen Work / Break minutes between sessions */
+      getPomoCfg() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(POMO_CFG_KEY) || "null");
+          const w = Number(raw && raw.work), b = Number(raw && raw.brk);
+          return {
+            work: Number.isInteger(w) && w >= 1 && w <= 120 ? w : POMO_DEFAULT_WORK,
+            brk: Number.isInteger(b) && b >= 1 && b <= 120 ? b : POMO_DEFAULT_BREAK
+          };
+        } catch {
+          return { work: POMO_DEFAULT_WORK, brk: POMO_DEFAULT_BREAK };
+        }
+      },
+      savePomoCfg(work, brk) {
+        try { localStorage.setItem(POMO_CFG_KEY, JSON.stringify({ work, brk })); } catch {}
+      },
+      /* [SPOTIFY] Remember Room music toggle state (on by default) */
+      getRoomMusicOn() {
+        try {
+          const v = localStorage.getItem(ROOM_MUSIC_KEY);
+          return v === null ? true : v !== "false";
+        } catch { return true; }
+      },
+      setRoomMusicOn(on) {
+        try { localStorage.setItem(ROOM_MUSIC_KEY, on ? "true" : "false"); } catch {}
+      },
+      /* [AUDIO-HANDOFF] Optional session-scoped Spotify Web Playback token (never hardcoded) */
+      getSpotifyToken() {
+        try { return sessionStorage.getItem(SPOTIFY_TOKEN_KEY) || ""; } catch { return ""; }
+      },
+      setSpotifyToken(token) {
+        try {
+          if (token) sessionStorage.setItem(SPOTIFY_TOKEN_KEY, String(token).trim());
+          else sessionStorage.removeItem(SPOTIFY_TOKEN_KEY);
+        } catch {}
+      },
+      clear() {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(POMO_TODAY_KEY);
+        } catch {}
+      }
+    };
+
+    /* [SPOTIFY] Build encoded Spotify search URL for a mood */
+    function getSpotifySearchUrl(moodId) {
+      const key = String(moodId || "calm").toLowerCase();
+      const term = MOOD_SEARCH[key] || MOOD_SEARCH.calm;
+      return `https://open.spotify.com/search/${encodeURIComponent(term)}`;
+    }
+
+    /* =====================================================================
+       C. WEB AUDIO ENGINE (slow, soft, filtered; 2-second fade in & out)
+       ===================================================================== */
+    const AudioEngine = {
+      ctx: null, master: null, envGain: null, nodes: [], timers: [],
+      gen: 0, on: true, vol: 0.55, playing: false,
+
+      ensure() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          this.ctx = new AC();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = this.on ? this.vol : 0;
+          this.master.connect(this.ctx.destination);
+        }
+        if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+        return this.ctx;
+      },
+
+      setOn(flag) {
+        this.on = !!flag;
+        if (this.master && this.ctx) {
+          const now = this.ctx.currentTime;
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setValueAtTime(this.master.gain.value, now);
+          this.master.gain.linearRampToValueAtTime(this.on ? this.vol : 0, now + 0.45);
+        }
+      },
+
+      setVol(v) {
+        this.vol = clamp(v, 0, 1);
+        if (this.master && this.ctx && this.on) {
+          const now = this.ctx.currentTime;
+          this.master.gain.cancelScheduledValues(now);
+          this.master.gain.setValueAtTime(this.master.gain.value, now);
+          this.master.gain.linearRampToValueAtTime(this.vol, now + 0.15);
+        }
+      },
+
+      noise(kind, sec = 4) {
+        const len = Math.floor(this.ctx.sampleRate * sec);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        if (kind === "white") { for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; }
+        else if (kind === "pink") {
+          let b0=0,b1=0,b2=0;
+          for (let i=0;i<len;i++){const w=Math.random()*2-1;b0=0.997*b0+w*0.029;b1=0.985*b1+w*0.032;b2=0.95*b2+w*0.048;d[i]=(b0+b1+b2+w*0.02)*0.45;}
+        } else {
+          let l=0; for (let i=0;i<len;i++){l=(l+0.02*(Math.random()*2-1))/1.02;d[i]=l*2.2;}
+        }
+        return buf;
+      },
+
+      /* [AUDIO-HANDOFF] Track every oscillator and buffer source so stop() halts all active nodes */
+      keep(n) {
+        this.nodes.push(n);
+        if ("onended" in n) {
+          n.onended = () => {
+            const idx = this.nodes.indexOf(n);
+            if (idx !== -1) this.nodes.splice(idx, 1);
+            try { n.disconnect(); } catch {}
+          };
+        }
+        return n;
+      },
+      later(fn, ms, g) {
+        const id = window.setTimeout(() => { if (g === this.gen && this.playing) fn(); }, ms);
+        this.timers.push(id);
+      },
+
+      clear() {
+        this.gen += 1;
+        this.timers.forEach(clearTimeout); this.timers = [];
+        this.nodes.forEach((n) => {
+          try { n.onended = null; n.stop && n.stop(); } catch {}
+          try { n.disconnect(); } catch {}
+        });
+        this.nodes = [];
+        if (this.envGain) { try { this.envGain.disconnect(); } catch {} this.envGain = null; }
+      },
+
+      /* [AUDIO-HANDOFF] Start room music with a 2-second fade-in (call ONLY from switchAudioSource) */
+      start(key) {
+        const ctx = this.ensure(); if (!ctx) return;
+        this.clear(); this.playing = true;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        g.connect(this.master);
+        this.envGain = g;
+        const fn = this.builders[key];
+        if (fn) fn.call(this, ctx, g, this.gen);
+        // Gentle 2-second fade in
+        g.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 2.0);
+      },
+
+      /* [AUDIO-HANDOFF] Fade room Web Audio output to zero over fadeSec (1s for Spotify handoff), then stop all oscillators, noise sources, and active nodes */
+      stop(fadeSec = 1.0) {
+        if (!this.ctx || !this.envGain) { this.playing = false; this.clear(); return; }
+        const ctx = this.ctx, oldG = this.envGain, oldN = this.nodes.slice();
+        this.gen += 1; this.timers.forEach(clearTimeout); this.timers = [];
+        this.nodes = []; this.envGain = null; this.playing = false;
+        const now = ctx.currentTime;
+        const dur = Math.max(0.05, Number(fadeSec) || 1.0);
+        try {
+          oldG.gain.cancelScheduledValues(now);
+          oldG.gain.setValueAtTime(Math.max(0, oldG.gain.value), now);
+          oldG.gain.linearRampToValueAtTime(0, now + dur);
+        } catch {}
+        window.setTimeout(() => {
+          oldN.forEach((n) => {
+            try { n.onended = null; n.stop && n.stop(); } catch {}
+            try { n.disconnect(); } catch {}
+          });
+          try { oldG.disconnect(); } catch {}
+        }, Math.round(dur * 1000) + 60);
+      },
+
+      // Room-specific soft end-of-session chimes
+      CHIMES: {
+        dusk:      { freqs: [293.66, 440.00], type: "triangle", cut: 900,  gap: 0.34, dur: 2.8, peak: 0.085 },
+        washi:     { freqs: [783.99, 1046.50], type: "sine",    cut: 2400, gap: 0.28, dur: 2.9, peak: 0.055 },
+        brutalist: { freqs: [220.00, 261.63], type: "triangle", cut: 640,  gap: 0.30, dur: 2.2, peak: 0.09 },
+        forest:    { freqs: [392.00, 587.33], type: "sine",     cut: 1600, gap: 0.26, dur: 2.7, peak: 0.075 },
+        blueprint: { freqs: [523.25, 659.25], type: "sine",     cut: 1800, gap: 0.22, dur: 2.4, peak: 0.068 },
+        espresso:  { freqs: [329.63, 493.88], type: "triangle", cut: 1100, gap: 0.32, dur: 2.6, peak: 0.078 },
+        circuit:   { freqs: [349.23, 523.25, 659.25], type: "sine", cut: 1400, gap: 0.22, dur: 2.6, peak: 0.058 },
+        rainy:     { freqs: [440.00, 523.25], type: "sine",     cut: 1300, gap: 0.36, dur: 3.1, peak: 0.065 },
+        vinyl:     { freqs: [261.63, 329.63, 392.00], type: "triangle", cut: 820, gap: 0.24, dur: 2.9, peak: 0.064 },
+        train:     { freqs: [311.13, 466.16], type: "sine",     cut: 1050, gap: 0.38, dur: 3.0, peak: 0.072 }
+      },
+
+      playRoomChime(envId) {
+        const ctx = this.ensure(); if (!ctx || (!this.on && currentSource !== "spotify")) return;
+        const c = this.CHIMES[envId] || this.CHIMES.dusk;
+        const now = ctx.currentTime;
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = c.cut;
+        lp.connect(this.master);
+        c.freqs.forEach((f, i) => {
+          const t = now + i * c.gap;
+          const o = ctx.createOscillator(), g = ctx.createGain();
+          o.type = c.type; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(c.peak, t + 0.09);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + c.dur);
+          o.connect(g); g.connect(lp);
+          o.start(t); o.stop(t + c.dur + 0.15);
+        });
+      },
+
+      chime(envId) {
+        this.playRoomChime(envId);
+      },
+
+      softChord(ctx, dest, freqs, dur, cutoff = 680, peak = 0.055) {
+        const now = ctx.currentTime;
+        const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = cutoff;
+        const cg = ctx.createGain();
+        cg.gain.setValueAtTime(0.0001, now);
+        cg.gain.linearRampToValueAtTime(peak, now + Math.min(1.4, dur * 0.25));
+        cg.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        lp.connect(cg); cg.connect(dest);
+        freqs.forEach((f, i) => {
+          const o = this.keep(ctx.createOscillator());
+          o.type = i === 0 ? "triangle" : "sine"; o.frequency.value = f;
+          o.connect(lp); o.start(now + i * 0.04); o.stop(now + dur + 0.1);
+        });
+      },
+
+      bed(ctx, dest, kind, type, freq, gainVal, q = 0.7) {
+        const s = this.keep(ctx.createBufferSource()); s.buffer = this.noise(kind, 5); s.loop = true;
+        const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+        const g = ctx.createGain(); g.gain.value = gainVal;
+        s.connect(f); f.connect(g); g.connect(dest); s.start();
+      },
+
+      builders: {
+        dusk(ctx, dest, gen) {
+          this.bed(ctx, dest, "brown", "lowpass", 300, 0.14);
+          const chords = [[220,261.6,329.6],[174.6,220,261.6],[146.8,174.6,220],[164.8,196,246.9]];
+          let i = 0;
+          const p = () => { this.softChord(ctx, dest, chords[i++ % 4], 5.6, 620, 0.055); this.later(p, 5800, gen); };
+          p();
+          const cr = () => {
+            const now = ctx.currentTime, s = this.keep(ctx.createBufferSource()); s.buffer = this.noise("white", 0.03);
+            const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 1100 + Math.random()*1400;
+            const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.032, now + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+            s.connect(bp); bp.connect(g); g.connect(dest); s.start(now);
+            this.later(cr, 280 + Math.random() * 820, gen);
+          }; cr();
+        },
+        washi(ctx, dest, gen) {
+          this.bed(ctx, dest, "pink", "bandpass", 420, 0.12, 0.8);
+          const notes = [523.25, 587.33, 659.25, 783.99, 880];
+          const ch = () => {
+            const now = ctx.currentTime, f = notes[Math.floor(Math.random()*notes.length)];
+            const o = this.keep(ctx.createOscillator()), g = ctx.createGain();
+            o.type = "sine"; o.frequency.value = f;
+            g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.045, now + 0.05);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 3.6);
+            o.connect(g); g.connect(dest); o.start(now); o.stop(now + 3.7);
+            this.later(ch, 3400 + Math.random() * 3800, gen);
+          }; this.later(ch, 1600, gen);
+        },
+        brutalist(ctx, dest, gen) {
+          this.bed(ctx, dest, "white", "lowpass", 420, 0.04);
+          const pulse = () => {
+            const now = ctx.currentTime, o = this.keep(ctx.createOscillator()), g = ctx.createGain();
+            o.type = "sine"; o.frequency.setValueAtTime(86, now); o.frequency.exponentialRampToValueAtTime(60, now + 0.35);
+            g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.075, now + 0.06);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.72);
+            o.connect(g); g.connect(dest); o.start(now); o.stop(now + 0.75);
+            this.later(pulse, 1300, gen);
+          }; pulse();
+        },
+        forest(ctx, dest, gen) {
+          this.bed(ctx, dest, "pink", "bandpass", 560, 0.11, 0.65);
+          const pads = [[196,246.9,293.7,370],[164.8,196,246.9,329.6]]; let i = 0;
+          const pad = () => { this.softChord(ctx, dest, pads[i++ % 2], 7.8, 480, 0.045); this.later(pad, 7400, gen); }; pad();
+          const bird = () => {
+            const now = ctx.currentTime, b = 1700 + Math.random()*900, o = this.keep(ctx.createOscillator()), g = ctx.createGain();
+            o.type = "sine"; o.frequency.setValueAtTime(b, now); o.frequency.exponentialRampToValueAtTime(b*1.22, now+0.12);
+            g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.022, now+0.04); g.gain.exponentialRampToValueAtTime(0.0001, now+0.2);
+            o.connect(g); g.connect(dest); o.start(now); o.stop(now+0.22);
+            this.later(bird, 4600 + Math.random()*5800, gen);
+          }; this.later(bird, 2600, gen);
+        },
+        blueprint(ctx, dest, gen) {
+          this.bed(ctx, dest, "brown", "bandpass", 360, 0.16, 0.6);
+          const chords = [[146.8,174.6,220,261.6],[196,246.9,329.6],[130.8,164.8,196,246.9]]; let i = 0;
+          const jz = () => { this.softChord(ctx, dest, chords[i++ % 3], 4.8, 640, 0.045); this.later(jz, 5000, gen); }; jz();
+          const cl = () => {
+            const now = ctx.currentTime, o = this.keep(ctx.createOscillator()), g = ctx.createGain();
+            o.type = "sine"; o.frequency.value = 2600 + Math.random()*400;
+            g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.016, now+0.008); g.gain.exponentialRampToValueAtTime(0.0001, now+0.26);
+            o.connect(g); g.connect(dest); o.start(now); o.stop(now+0.28);
+            this.later(cl, 6800 + Math.random()*7000, gen);
+          }; this.later(cl, 4200, gen);
+        },
+        espresso(ctx, dest, gen) {
+          this.bed(ctx, dest, "white", "bandpass", 2200, 0.025, 0.8);
+          const bass = this.keep(ctx.createOscillator()), blp = ctx.createBiquadFilter(), bg = ctx.createGain();
+          bass.type = "triangle"; bass.frequency.value = 73.4; blp.type = "lowpass"; blp.frequency.value = 160; bg.gain.value = 0.07;
+          bass.connect(blp); blp.connect(bg); bg.connect(dest); bass.start();
+          const bb = () => {
+            const now = ctx.currentTime, o = this.keep(ctx.createOscillator()), g = ctx.createGain(), f = 110 + Math.random()*60;
+            o.type = "sine"; o.frequency.setValueAtTime(f, now); o.frequency.exponentialRampToValueAtTime(f*1.6, now+0.14);
+            g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.032, now+0.03); g.gain.exponentialRampToValueAtTime(0.0001, now+0.16);
+            o.connect(g); g.connect(dest); o.start(now); o.stop(now+0.18);
+            this.later(bb, 700 + Math.random()*900, gen);
+          }; this.later(bb, 600, gen);
+        },
+        circuit(ctx, dest, gen) {
+          const h = this.keep(ctx.createOscillator()), lp = ctx.createBiquadFilter(), hg = ctx.createGain();
+          h.type = "triangle"; h.frequency.value = 65.4; lp.type = "lowpass"; lp.frequency.value = 170; hg.gain.value = 0.055;
+          h.connect(lp); lp.connect(hg); hg.connect(dest); h.start();
+          const mel = [261.6, 329.6, 392, 329.6, 293.7, 261.6]; let i = 0;
+          const syn = () => {
+            this.softChord(ctx, dest, [mel[i++ % mel.length]], 2.1, 680, 0.048);
+            this.later(syn, 1900, gen);
+          }; syn();
+        },
+        rainy(ctx, dest, gen) {
+          this.bed(ctx, dest, "pink", "bandpass", 1250, 0.17, 0.45);
+          const mel = [[329.6,130.8],[392],[329.6,110],[293.7],[261.6,146.8],[293.7]]; let i = 0;
+          const lul = () => { this.softChord(ctx, dest, mel[i++ % mel.length], 2.9, 640, 0.048); this.later(lul, 2600, gen); }; lul();
+          const th = () => {
+            const now = ctx.currentTime, s = this.keep(ctx.createBufferSource()); s.buffer = this.noise("brown", 5);
+            const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 110;
+            const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.14, now+1.0); g.gain.exponentialRampToValueAtTime(0.0001, now+4.8);
+            s.connect(lp); lp.connect(g); g.connect(dest); s.start(now); s.stop(now+4.9);
+            this.later(th, 75000 + Math.random()*45000, gen);
+          }; this.later(th, 28000, gen);
+        },
+        vinyl(ctx, dest, gen) {
+          this.bed(ctx, dest, "pink", "highpass", 1900, 0.016);
+          const chords = [[174.6,220,261.6,329.6],[164.8,196,246.9],[146.8,174.6,220],[130.8,164.8,196]]; let i = 0;
+          const lp = () => { this.softChord(ctx, dest, chords[i++ % 4], 4.2, 620, 0.052); this.later(lp, 4400, gen); }; lp();
+          const cr = () => {
+            const now = ctx.currentTime, s = this.keep(ctx.createBufferSource()); s.buffer = this.noise("white", 0.014);
+            const f = ctx.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 2600;
+            const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.02, now+0.002); g.gain.exponentialRampToValueAtTime(0.0001, now+0.012);
+            s.connect(f); f.connect(g); g.connect(dest); s.start(now);
+            this.later(cr, 350 + Math.random()*900, gen);
+          }; cr();
+        },
+        train(ctx, dest, gen) {
+          this.bed(ctx, dest, "brown", "lowpass", 160, 0.12);
+          const pLp = ctx.createBiquadFilter(); pLp.type = "lowpass"; pLp.frequency.value = 340;
+          const pG = ctx.createGain(); pG.gain.value = 0.04;
+          [130.8, 196, 246.9].forEach((f) => {
+            const o = this.keep(ctx.createOscillator()); o.type = "sine"; o.frequency.value = f; o.connect(pLp); o.start();
+          });
+          pLp.connect(pG); pG.connect(dest);
+          const hit = (off, lv) => {
+            const t = ctx.currentTime + off, s = this.keep(ctx.createBufferSource()); s.buffer = this.noise("brown", 0.08);
+            const bp = ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 185;
+            const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(lv, t+0.02); g.gain.exponentialRampToValueAtTime(0.0001, t+0.09);
+            s.connect(bp); bp.connect(g); g.connect(dest); s.start(t);
+          };
+          const beat = () => { hit(0, 0.09); hit(0.22, 0.06); this.later(beat, 1450, gen); }; beat();
+        }
+      }
+    };
+
+    /* =====================================================================
+       D. CALM CANVAS (soft bokeh raindrops / brightening night train streaks)
+       ===================================================================== */
+    const AmbientCanvas = {
+      el: document.getElementById("env-canvas"), ctx: null, key: null, raf: null,
+      w: 0, h: 0, drops: [], streaks: [], prog: 0, run: false,
+      init() {
+        this.ctx = this.el.getContext("2d");
+        this.resize(); window.addEventListener("resize", () => this.resize());
+      },
+      resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.w = window.innerWidth; this.h = window.innerHeight;
+        this.el.width = Math.floor(this.w * dpr); this.el.height = Math.floor(this.h * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        this.drops = Array.from({ length: 14 }, () => ({ x: Math.random()*this.w, y: Math.random()*this.h, sp: 0.35 + Math.random()*0.45 }));
+        this.streaks = Array.from({ length: 12 }, () => ({ x: Math.random()*this.w, y: this.h*(0.18 + Math.random()*0.64), len: 60 + Math.random()*130, sp: 0.7 + Math.random()*0.9 }));
+      },
+      set(key) {
+        this.key = key; this.el.classList.toggle("is-on", !!key);
+        if (!key) { if (this.raf) { cancelAnimationFrame(this.raf); this.raf = null; } this.ctx.clearRect(0,0,this.w,this.h); return; }
+        if (!this.raf) { const loop = () => { this.draw(); this.raf = requestAnimationFrame(loop); }; this.raf = requestAnimationFrame(loop); }
+      },
+      draw() {
+        const c = this.ctx; c.clearRect(0,0,this.w,this.h);
+        if (this.key === "rainy") {
+          const mv = REDUCED || !this.run ? 0.1 : 1;
+          c.strokeStyle = "rgba(210, 224, 238, 0.22)"; c.lineWidth = 1.2;
+          this.drops.forEach((d) => {
+            d.y += d.sp * mv; if (d.y > this.h + 20) { d.y = -20; d.x = Math.random()*this.w; }
+            c.beginPath(); c.moveTo(d.x, d.y - 14); c.lineTo(d.x, d.y); c.stroke();
+          });
+        } else if (this.key === "train") {
+          const mv = REDUCED || !this.run ? 0.12 : 1;
+          const alpha = 0.14 + this.prog * 0.42; // Slowly brighten near the end
+          this.streaks.forEach((s) => {
+            s.x -= s.sp * mv; if (s.x + s.len < -10) { s.x = this.w + 20; s.y = this.h*(0.18 + Math.random()*0.64); }
+            const g = c.createLinearGradient(s.x, s.y, s.x + s.len, s.y);
+            g.addColorStop(0, `rgba(218, 186, 134, ${alpha.toFixed(2)})`); g.addColorStop(1, "rgba(218,186,134,0)");
+            c.fillStyle = g; c.fillRect(s.x, s.y, s.len, 2);
+          });
+        }
+      }
+    };
+
+    const VinylSpin = {
+      angle: 0, vel: 0, raf: null, target: false,
+      start() {
+        if (this.raf) return;
+        const step = () => {
+          const tv = this.target && !REDUCED ? 0.55 : 0;
+          this.vel += (tv - this.vel) * 0.025;
+          this.angle = (this.angle + this.vel) % 360;
+          const d = document.getElementById("vinyl-disc");
+          if (d) { d.style.transform = `rotate(${this.angle}deg)`; this.raf = requestAnimationFrame(step); }
+          else this.raf = null;
+        };
+        this.raf = requestAnimationFrame(step);
+      }
+    };
+
+    /* =====================================================================
+       E. TEN CALM ENVIRONMENT VISUALS & GENTLE CHARACTERS
+       ===================================================================== */
+    function charPose(info) {
+      if (info.done) return "stopped";
+      if (info.status === "paused") return "paused";
+      if (info.hide) return "idle";
+      if (info.p >= 0.72) return "near";
+      if (info.p >= 0.42) return "mid";
+      return "idle";
+    }
+
+    function updateChar(envId, info) {
+      const cfg = ENVIRONMENTS[envId].character;
+      const pose = charPose(info);
+      const map = { idle: cfg.idle, mid: cfg.mid, near: cfg.near, paused: cfg.paused, stopped: cfg.stopped };
+      document.getElementById("char-whisper").textContent = map[pose] || cfg.idle;
+      const svg = document.querySelector("#stage-visual .char-svg");
+      if (svg) {
+        svg.setAttribute("data-pose", pose);
+        svg.classList.toggle("is-paused", info.status === "paused");
+        svg.classList.toggle("is-sleeping", envId === "rainy" && !info.done && (info.hide || info.p < 0.72));
+      }
+    }
+
+    const Stages = {
+      dusk: {
+        mount(el) {
+          el.innerHTML = `<div style="display:flex;align-items:flex-end;gap:28px;">
+            <div><div class="candle-flame" id="dusk-flame"></div><div class="candle-wax" id="dusk-wax"></div></div>
+            <svg class="char-svg" data-anim="breath" width="88" height="68" viewBox="0 0 88 68" aria-label="Sleeping cat on books">
+              <rect x="8" y="54" width="72" height="10" rx="5" fill="#46342a"></rect>
+              <path d="M22 54 C22 36, 56 32, 68 44 C72 48, 70 54, 64 54 Z" fill="#2c3546" stroke="#cfa66d" stroke-width="1.2"></path>
+              <circle cx="32" cy="40" r="10" fill="#2c3546" stroke="#cfa66d" stroke-width="1.2"></circle>
+              <polygon points="24,33 24,24 31,31" fill="#2c3546" stroke="#cfa66d" stroke-width="1.1"></polygon>
+              <polygon points="40,33 40,24 33,31" fill="#2c3546" stroke="#cfa66d" stroke-width="1.1"></polygon>
+              <g class="eye-open" fill="#e5c894"><circle cx="29" cy="40" r="1.4"/><circle cx="35" cy="40" r="1.4"/></g>
+              <g class="eye-shut" fill="none" stroke="#e5c894" stroke-width="1.2"><path d="M27 41 Q29 43 31 41 M33 41 Q35 43 37 41"/></g>
+            </svg></div>`;
+        },
+        update(info) {
+          const w = document.getElementById("dusk-wax"), f = document.getElementById("dusk-flame");
+          const p = info.hide ? 0.2 : info.p;
+          if (w) w.style.height = `${Math.round(96 - p * 68)}px`;
+          if (f) f.style.opacity = info.done ? "0.25" : (info.status === "running" ? "0.9" : "0.45");
+        }
+      },
+      washi: {
+        mount(el) {
+          el.innerHTML = `<svg id="washi-crane" class="char-svg" data-anim="flap" width="104" height="62" viewBox="0 0 104 62" aria-label="Paper crane">
+            <polygon class="wing" points="50,34 18,14 40,38" fill="#f4efe6" stroke="#5c5349" stroke-width="1.1"></polygon>
+            <polygon class="wing" points="54,34 86,14 64,38" fill="#e7dfd2" stroke="#5c5349" stroke-width="1.1"></polygon>
+            <polygon points="36,36 68,36 52,50" fill="#f1ebe1" stroke="#5c5349" stroke-width="1.1"></polygon>
+            <polygon points="22,28 15,30 24,33" fill="#a96356"></polygon>
+          </svg>
+          <svg width="260" height="24" viewBox="0 0 260 24" aria-hidden="true">
+            <path d="M10 12 Q 130 8, 250 12" fill="none" stroke="rgba(58,52,46,0.12)" stroke-width="3" stroke-linecap="round"></path>
+            <path id="washi-line" d="M10 12 Q 130 8, 250 12" fill="none" stroke="#3a342e" stroke-width="3.2" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"></path>
+          </svg>`;
+        },
+        update(info) {
+          const l = document.getElementById("washi-line");
+          if (l) l.setAttribute("stroke-dashoffset", String((1 - (info.hide ? 0.2 : info.p)) * 100));
+        }
+      },
+      brutalist: {
+        mount(el) {
+          const cells = Array.from({ length: 20 }, () => `<div class="soft-block"></div>`).join("");
+          el.innerHTML = `<svg class="char-svg" data-anim="nod" width="66" height="72" viewBox="0 0 66 72" aria-label="Pixel robot">
+            <g class="head"><rect x="14" y="10" width="38" height="26" rx="8" fill="#e6e0d6"></rect>
+            <g class="eye-open" fill="#2d2c29"><rect x="23" y="20" width="6" height="5" rx="2"/><rect x="37" y="20" width="6" height="5" rx="2"/></g>
+            <g class="eye-shut" fill="#2d2c29"><rect x="23" y="22" width="6" height="2" rx="1"/><rect x="37" y="22" width="6" height="2" rx="1"/></g></g>
+            <rect x="18" y="40" width="30" height="22" rx="7" fill="#c2bd7d"></rect>
+          </svg><div class="soft-blocks" id="soft-blocks">${cells}</div>`;
+        },
+        update(info) {
+          const n = Math.round((info.hide ? 0 : info.p) * 20);
+          document.querySelectorAll("#soft-blocks .soft-block").forEach((b, i) => b.classList.toggle("is-on", i < n));
+        }
+      },
+      forest: {
+        mount(el) {
+          el.innerHTML = `<svg width="280" height="132" viewBox="0 0 280 132" aria-hidden="true">
+            <path d="M26 112 A 114 82 0 0 1 254 112" fill="none" stroke="rgba(47,59,50,0.16)" stroke-width="1.5"></path>
+            <circle id="f-sun" cx="26" cy="112" r="14" fill="#e8c37a"></circle>
+            <path d="M0 112 Q 140 94, 280 112 L280 132 L0 132 Z" fill="#6f8572"></path>
+          </svg>
+          <svg class="char-svg" data-anim="breath" width="62" height="52" viewBox="0 0 62 52" aria-label="Morning fox">
+            <ellipse cx="32" cy="36" rx="16" ry="12" fill="#c67b50"></ellipse>
+            <circle cx="34" cy="20" r="10" fill="#c67b50"></circle>
+            <polygon points="26,13 26,4 33,12" fill="#c67b50"></polygon>
+            <polygon points="42,13 42,4 35,12" fill="#c67b50"></polygon>
+            <g class="eye-open" fill="#2f3b32"><circle cx="31" cy="20" r="1.4"/><circle cx="37" cy="20" r="1.4"/></g>
+            <g class="eye-shut" fill="none" stroke="#2f3b32" stroke-width="1.2"><path d="M29 21 Q31 23 33 21 M35 21 Q37 23 39 21"/></g>
+          </svg>`;
+        },
+        update(info) {
+          const p = info.hide ? 0.25 : info.p, a = Math.PI * (1 - p);
+          const s = document.getElementById("f-sun");
+          if (s) { s.setAttribute("cx", (140 + Math.cos(a)*114).toFixed(1)); s.setAttribute("cy", (112 - Math.sin(a)*82).toFixed(1)); }
+          const bg = document.getElementById("env-bg");
+          if (bg) bg.style.background = `linear-gradient(to bottom, ${lerpRgb([184,196,184],[238,231,210],p)}, ${lerpRgb([214,218,206],[244,233,204],p)})`;
+        }
+      },
+      blueprint: {
+        mount(el) {
+          el.innerHTML = `<svg width="260" height="128" viewBox="0 0 260 128" aria-label="Café drawing with sparrow">
+            <path class="bp-p" d="M28 104 H232" fill="none" stroke="rgba(234,224,212,0.65)" stroke-width="1.4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"></path>
+            <path class="bp-p" d="M62 104 L76 58 H114 L128 104 Z" fill="none" stroke="rgba(234,224,212,0.65)" stroke-width="1.4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"></path>
+            <path class="bp-p" d="M168 78 H208 L204 104 H172 Z" fill="none" stroke="rgba(234,224,212,0.65)" stroke-width="1.4" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"></path>
+            <g id="bp-bird" class="char-svg" style="transform-origin:188px 74px;">
+              <ellipse cx="188" cy="70" rx="10" ry="7" fill="#352923" stroke="#eae0d4" stroke-width="1.2"></ellipse>
+              <circle cx="179" cy="65" r="5" fill="#352923" stroke="#eae0d4" stroke-width="1.2"></circle>
+              <polygon points="174,65 168,67 174,69" fill="#eae0d4"></polygon>
+            </g>
+          </svg>`;
+        },
+        update(info) {
+          const p = info.hide ? 0.3 : info.p;
+          document.querySelectorAll(".bp-p").forEach((el, i) => {
+            el.setAttribute("stroke-dashoffset", String((1 - clamp((p - i*0.2)/0.6, 0, 1))*100));
+          });
+          const b = document.getElementById("bp-bird");
+          if (b) b.classList.toggle("is-sip", !info.hide && info.status === "running" && Math.abs(p - 0.5) < 0.06);
+        }
+      },
+      espresso: {
+        mount(el) {
+          el.innerHTML = `<div style="display:flex;align-items:center;gap:28px;">
+            <svg width="136" height="136" viewBox="0 0 140 140" aria-label="Brass pressure dial">
+              <circle cx="70" cy="70" r="62" fill="#b7945c"></circle>
+              <circle cx="70" cy="70" r="54" fill="#ebe1cf"></circle>
+              <path d="M32 96 A46 46 0 0 1 108 96" fill="none" stroke="rgba(58,48,38,0.18)" stroke-width="7" stroke-linecap="round"></path>
+              <g id="esp-n" transform="rotate(-110 70 70)"><rect x="68.5" y="24" width="3" height="50" rx="2" fill="#9a5042"></rect></g>
+              <circle cx="70" cy="70" r="6" fill="#4f3e29"></circle>
+            </svg>
+            <svg class="char-svg" data-anim="breath" width="76" height="76" viewBox="0 0 76 76" aria-label="Teapot mascot">
+              <circle id="tp-steam" cx="16" cy="24" r="7" fill="rgba(234,223,207,0.65)"></circle>
+              <path d="M22 48 C10 44, 12 32, 16 32" fill="none" stroke="#c4a068" stroke-width="6" stroke-linecap="round"></path>
+              <ellipse cx="42" cy="48" rx="20" ry="16" fill="#d4b378"></ellipse>
+              <circle cx="42" cy="29" r="4" fill="#9a5042"></circle>
+              <g class="eye-open" fill="#2a211d"><circle cx="36" cy="47" r="2"/><circle cx="48" cy="47" r="2"/></g>
+              <g class="eye-shut" fill="none" stroke="#2a211d" stroke-width="1.4"><path d="M33 48 Q36 50 39 48 M45 48 Q48 50 51 48"/></g>
+            </svg></div><div id="esp-label" class="char-whisper" style="font-style:normal;">under</div>`;
+        },
+        update(info) {
+          const p = info.hide ? 0.5 : info.p;
+          const n = document.getElementById("esp-n");
+          if (n) n.setAttribute("transform", `rotate(${(-110 + p*220).toFixed(1)} 70 70)`);
+          const lbl = document.getElementById("esp-label");
+          if (lbl) lbl.textContent = info.hide ? "resting" : (p < 0.34 ? "under" : (p < 0.78 ? "perfect" : "over"));
+          const st = document.getElementById("tp-steam");
+          if (st) st.classList.toggle("is-on", info.status === "running" && !info.hide && p > 0.25);
+        }
+      },
+      circuit: {
+        mount(el) {
+          el.innerHTML = `<svg width="280" height="92" viewBox="0 0 280 92" aria-label="Circuit board traces and robot">
+            <path d="M24 46 H256" stroke="rgba(207,156,106,0.28)" stroke-width="3" fill="none"></path>
+            <path id="pcb-p" d="M24 46 H256" stroke="#d29e6b" stroke-width="3" fill="none" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"></path>
+            <circle cx="24" cy="46" r="6" fill="#213429" stroke="#d29e6b" stroke-width="2"></circle>
+            <circle cx="256" cy="46" r="10" fill="#1b2b22" stroke="#d29e6b" stroke-width="2"></circle>
+            <g id="pcb-bot" transform="translate(24,46)"><circle r="10" fill="#e6dac4"></circle><circle cx="-3" cy="-2" r="1.4" fill="#213429"></circle><circle cx="3" cy="-2" r="1.4" fill="#213429"></circle></g>
+          </svg>`;
+        },
+        update(info) {
+          const p = info.hide ? 0.2 : info.p;
+          const l = document.getElementById("pcb-p"), b = document.getElementById("pcb-bot");
+          if (l) l.setAttribute("stroke-dashoffset", String((1 - p)*100));
+          if (b) b.setAttribute("transform", `translate(${(24 + p*226).toFixed(1)},46)`);
+        }
+      },
+      rainy: {
+        mount(el) {
+          el.innerHTML = `<div class="rain-col"><div class="rain-fill" id="rain-fill"></div></div>
+          <svg class="char-svg" data-anim="breath" width="88" height="44" viewBox="0 0 88 44" aria-label="Windowsill cat">
+            <rect x="8" y="34" width="72" height="6" rx="3" fill="rgba(222,230,238,0.18)"></rect>
+            <path d="M24 34 C24 18, 56 16, 66 26 C68 30, 66 34, 62 34 Z" fill="#19212c" stroke="rgba(188,214,234,0.48)" stroke-width="1.2"></path>
+            <circle cx="34" cy="23" r="8" fill="#19212c" stroke="rgba(188,214,234,0.48)" stroke-width="1.2"></circle>
+            <g class="eye-open" fill="#a8c7e2"><circle cx="31" cy="23" r="1.2"/><circle cx="37" cy="23" r="1.2"/></g>
+            <g class="eye-shut" fill="none" stroke="#a8c7e2" stroke-width="1.1"><path d="M29 24 Q31 26 33 24 M35 24 Q37 26 39 24"/></g>
+          </svg>`;
+        },
+        update(info) {
+          const f = document.getElementById("rain-fill");
+          if (f) f.style.height = `${Math.round(14 + (info.hide ? 0.16 : info.p) * 98)}px`;
+        }
+      },
+      vinyl: {
+        mount(el) {
+          el.innerHTML = `<div style="display:flex;align-items:center;gap:28px;">
+            <div class="disc-soft" id="vinyl-disc"><div class="disc-label" id="vinyl-trk">01</div></div>
+            <svg class="char-svg" data-anim="sway" width="74" height="82" viewBox="0 0 74 82" aria-label="Bear with headphones">
+              <ellipse cx="37" cy="64" rx="18" ry="14" fill="#825f52"></ellipse>
+              <circle cx="23" cy="24" r="7" fill="#825f52"></circle><circle cx="51" cy="24" r="7" fill="#825f52"></circle>
+              <circle cx="37" cy="36" r="17" fill="#825f52"></circle>
+              <path d="M18 35 A19 19 0 0 1 56 35" fill="none" stroke="#c9999c" stroke-width="4.5" stroke-linecap="round"></path>
+              <rect x="13" y="31" width="8" height="14" rx="4" fill="#c9999c"></rect>
+              <rect x="53" y="31" width="8" height="14" rx="4" fill="#c9999c"></rect>
+              <g class="eye-open" fill="#2f2422"><circle cx="31" cy="35" r="1.8"/><circle cx="43" cy="35" r="1.8"/></g>
+              <g class="eye-shut" fill="none" stroke="#2f2422" stroke-width="1.4"><path d="M29 36 Q31 38 33 36 M41 36 Q43 38 45 36"/></g>
+            </svg></div>`;
+          VinylSpin.start();
+        },
+        update(info) {
+          VinylSpin.target = info.status === "running" && !info.done;
+          const tr = document.getElementById("vinyl-trk");
+          if (tr) tr.textContent = pad2(Math.max(1, Math.floor(info.total / 300000) + info.round));
+        }
+      },
+      train: {
+        mount(el) {
+          el.innerHTML = `<svg class="char-svg" data-anim="blink" width="76" height="82" viewBox="0 0 76 82" aria-label="Owl in window seat">
+            <ellipse cx="38" cy="54" rx="18" ry="20" fill="#2b3850" stroke="#9fb0c8" stroke-width="1.2"></ellipse>
+            <circle cx="38" cy="34" r="15" fill="#2b3850" stroke="#9fb0c8" stroke-width="1.2"></circle>
+            <circle cx="32" cy="33" r="5" fill="#dce5f0"></circle><circle cx="44" cy="33" r="5" fill="#dce5f0"></circle>
+            <circle cx="32" cy="33" r="2.2" fill="#1c2536"></circle><circle cx="44" cy="33" r="2.2" fill="#1c2536"></circle>
+            <g class="lid"><circle cx="32" cy="33" r="5.2" fill="#2b3850"/><circle cx="44" cy="33" r="5.2" fill="#2b3850"/>
+            <path d="M28 34 Q32 36 36 34 M40 34 Q44 36 48 34" fill="none" stroke="#dce5f0" stroke-width="1.2"/></g>
+            <polygon points="38,37 35,42 41,42" fill="#d4b07e"></polygon>
+          </svg><div class="train-band"><div class="train-band-fill" id="tr-fill"></div></div>`;
+        },
+        update(info) {
+          const f = document.getElementById("tr-fill");
+          if (f) { f.style.width = `${((info.hide ? 0.2 : info.p)*100).toFixed(1)}%`; f.style.opacity = String(0.35 + (info.hide ? 0.2 : info.p)*0.55); }
+        }
+      }
+    };
+
+    /* =====================================================================
+       F. APP STATE, FADE TRANSITIONS & TIMER CONTROLLER
+       ===================================================================== */
+    const state = {
+      screen: "moods", prev: "moods", moodId: "focused", envId: "dusk",
+      mode: "stopwatch", status: "idle", segStart: 0, segMs: 0, totalMs: 0,
+      /* [POMODORO] Active session durations (minutes) & phase */
+      pomoWorkMin: POMO_DEFAULT_WORK, pomoBreakMin: POMO_DEFAULT_BREAK,
+      pomoPhase: "work", round: 1, pomoCount: 0,
+      tickId: null, summary: null, saved: false,
+      breathing: false, breathTimers: [],
+      endTimerId: null, endRitualDone: false,
+      /* [SPOTIFY] [AUDIO-HANDOFF] Audio source state & Spotify track selection */
+      roomMusicOn: true,
+      currentSource: "room",
+      selectedTrack: null,
+      audioPlaying: false,
+      spotifyOpened: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function cancelBreathing() {
+      state.breathTimers.forEach(clearTimeout);
+      state.breathTimers = [];
+      state.breathing = false;
+      const ov = $("breath-overlay");
+      if (ov) { ov.classList.remove("is-open"); ov.setAttribute("aria-hidden", "true"); }
+      const c = $("breath-circle");
+      if (c) c.classList.remove("is-inhale");
+    }
+
+    function cancelEndRitual() {
+      if (state.endTimerId) { clearTimeout(state.endTimerId); state.endTimerId = null; }
+      document.body.classList.remove("is-ending");
+    }
+
+    function renderPomoDots() {
+      const done = Store.getPomosToday();
+      const total = Math.max(4, done);
+      const wrap = $("pomo-dots-wrap");
+      const el = $("pomo-dots");
+      if (!el || !wrap) return;
+      el.innerHTML = Array.from({ length: total }, (_, i) =>
+        `<span class="pomo-dot${i < done ? " is-done" : ""}" aria-hidden="true"></span>`
+      ).join("");
+      wrap.setAttribute("aria-label", `${done} ${done === 1 ? "pomodoro" : "pomodoros"} completed today`);
+    }
+
+    function resetInlineConfirms() {
+      [["reflect-clear-wrap", "reflect-clear-confirm"], ["hist-clear-wrap", "hist-clear-confirm"]].forEach(([w, c]) => {
+        if ($(w)) $(w).hidden = false;
+        if ($(c)) $(c).hidden = true;
+      });
+    }
+
+    function go(name, applyTheme = false) {
+      cancelBreathing();
+      if (name !== "timer") cancelEndRitual();
+      resetInlineConfirms();
+      const cur = $("screen-" + state.screen);
+      const next = $("screen-" + name);
+      if (cur && cur !== next) cur.classList.remove("is-visible");
+      window.setTimeout(() => {
+        if (cur && cur !== next) cur.classList.remove("is-active");
+        state.screen = name;
+        const inTimer = name === "timer";
+        document.body.classList.toggle("in-timer", inTimer);
+        document.body.classList.toggle("is-exhaling", inTimer && state.status === "paused");
+        if (inTimer || applyTheme) {
+          document.documentElement.setAttribute("data-env", state.envId);
+          AmbientCanvas.set(ENVIRONMENTS[state.envId].visuals.canvas);
+        } else {
+          document.documentElement.removeAttribute("data-env");
+          $("env-bg").style.background = "";
+          AmbientCanvas.set(null);
+        }
+        next.classList.add("is-active");
+        requestAnimationFrame(() => requestAnimationFrame(() => next.classList.add("is-visible")));
+        if (name === "timer") renderPomoDots();
+        if (name === "history") renderHistory("standalone-history", true);
+        if (name === "summary") renderHistory("summary-history", false);
+        if (name === "reflect") renderReflection();
+      }, cur === next ? 0 : 420);
+    }
+
+    /* =====================================================================
+       [AUDIO-HANDOFF] SINGLE AUDIO SOURCE CONTROLLER & SPOTIFY WEB PLAYBACK SDK
+       ===================================================================== */
+    let currentSource = "room";
+    let player = null;
+    let audioHandoffSeq = 0;
+
+    const SpotifySDK = {
+      deviceId: null,
+      sdkPromise: null,
+      connectedToken: "",
+      lastUri: "",
+      softMsgTimer: null,
+
+      showSoftMessage(msg) {
+        const el = $("music-soft-msg");
+        if (!el) return;
+        if (this.softMsgTimer) { clearTimeout(this.softMsgTimer); this.softMsgTimer = null; }
+        if (!msg) {
+          el.textContent = "";
+          el.hidden = true;
+          return;
+        }
+        el.textContent = msg;
+        el.hidden = false;
+        this.softMsgTimer = window.setTimeout(() => {
+          el.hidden = true;
+          el.textContent = "";
+          this.softMsgTimer = null;
+        }, 7000);
+      },
+
+      loadSDK() {
+        if (window.Spotify && window.Spotify.Player) return Promise.resolve();
+        if (navigator.onLine === false) {
+          return Promise.reject(new Error("Offline — Spotify needs an internet connection."));
+        }
+        if (this.sdkPromise) return this.sdkPromise;
+        this.sdkPromise = new Promise((resolve, reject) => {
+          const prevReady = window.onSpotifyWebPlaybackSDKReady;
+          const timeoutId = window.setTimeout(() => {
+            this.sdkPromise = null;
+            reject(new Error("Spotify Web Playback SDK timed out."));
+          }, 6000);
+          window.onSpotifyWebPlaybackSDKReady = () => {
+            clearTimeout(timeoutId);
+            if (typeof prevReady === "function") { try { prevReady(); } catch {} }
+            resolve();
+          };
+          const existing = document.querySelector('script[data-spotify-sdk="1"]');
+          if (!existing) {
+            const s = document.createElement("script");
+            s.src = "https://sdk.scdn.co/spotify-player.js";
+            s.async = true;
+            s.dataset.spotifySdk = "1";
+            s.onerror = () => {
+              clearTimeout(timeoutId);
+              this.sdkPromise = null;
+              reject(new Error("Couldn't load Spotify player offline or blocked."));
+            };
+            document.head.appendChild(s);
+          }
+        });
+        return this.sdkPromise;
+      },
+
+      async ensurePlayer() {
+        const token = Store.getSpotifyToken();
+        if (!token) {
+          return { ok: false, reason: "Couldn't play from Spotify (connect a Spotify Premium token first). Playing room music instead." };
+        }
+        try {
+          await this.loadSDK();
+        } catch {
+          return { ok: false, reason: "Couldn't reach Spotify right now. Playing room music instead." };
+        }
+        if (!window.Spotify || !window.Spotify.Player) {
+          return { ok: false, reason: "Spotify player isn't available here. Playing room music instead." };
+        }
+        if (player && this.connectedToken === token && this.deviceId) {
+          return { ok: true };
+        }
+        if (player) {
+          try { player.disconnect(); } catch {}
+          player = null;
+          this.deviceId = null;
+        }
+
+        return new Promise((resolve) => {
+          let settled = false;
+          const finish = (res) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(readyTimeout);
+            resolve(res);
+          };
+          const readyTimeout = window.setTimeout(() => {
+            finish({ ok: false, reason: "Spotify device didn't become ready in time. Playing room music instead." });
+          }, 7000);
+
+          player = new window.Spotify.Player({
+            name: "Stillroom",
+            getOAuthToken: (cb) => cb(Store.getSpotifyToken()),
+            volume: AudioEngine.vol
+          });
+          this.connectedToken = token;
+
+          player.addListener("ready", ({ device_id }) => {
+            this.deviceId = device_id;
+            finish({ ok: true });
+          });
+          player.addListener("not_ready", () => {
+            this.deviceId = null;
+            if (currentSource === "spotify" && state.audioPlaying) {
+              handleSpotifyFailure("Spotify device went offline. Playing room music instead.");
+            }
+          });
+          player.addListener("initialization_error", () => {
+            this.deviceId = null;
+            finish({ ok: false, reason: "Spotify playback isn't supported in this browser. Playing room music instead." });
+          });
+          player.addListener("authentication_error", () => {
+            this.deviceId = null;
+            const msg = "Spotify token wasn't accepted or expired. Playing room music instead.";
+            finish({ ok: false, reason: msg });
+            if (currentSource === "spotify" && state.audioPlaying) handleSpotifyFailure(msg);
+          });
+          player.addListener("account_error", () => {
+            this.deviceId = null;
+            const msg = "Spotify Premium is needed for in-app playback. Playing room music instead.";
+            finish({ ok: false, reason: msg });
+            if (currentSource === "spotify" && state.audioPlaying) handleSpotifyFailure(msg);
+          });
+          player.addListener("playback_error", () => {
+            const msg = "Spotify couldn't play this track. Playing room music instead.";
+            finish({ ok: false, reason: msg });
+            if (currentSource === "spotify" && state.audioPlaying) handleSpotifyFailure(msg);
+          });
+
+          player.connect().then((ok) => {
+            if (!ok) finish({ ok: false, reason: "Couldn't connect to Spotify. Playing room music instead." });
+          }).catch(() => {
+            finish({ ok: false, reason: "Couldn't connect to Spotify. Playing room music instead." });
+          });
+        });
+      },
+
+      async play(track) {
+        const ready = await this.ensurePlayer();
+        if (!ready.ok) return ready;
+        const token = Store.getSpotifyToken();
+        if (!token || !this.deviceId) {
+          return { ok: false, reason: "No active Spotify device found. Playing room music instead." };
+        }
+        try {
+          // If resuming the same track already loaded on this player, resume directly
+          if (track && this.lastUri === track.uri && player) {
+            const curState = await player.getCurrentState().catch(() => null);
+            if (curState && curState.track_window && curState.track_window.current_track &&
+                curState.track_window.current_track.uri === track.uri) {
+              await player.resume();
+              return { ok: true };
+            }
+          }
+          const body = track && track.uri ? JSON.stringify({ uris: [track.uri] }) : undefined;
+          const res = await fetch(`https://api.spotify.com/v1/me/player/play?device_id=${encodeURIComponent(this.deviceId)}`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${token}`
+            },
+            body
+          });
+          if (!res.ok) {
+            if (res.status === 401) return { ok: false, reason: "Spotify token expired. Playing room music instead." };
+            if (res.status === 403) return { ok: false, reason: "Spotify Premium is needed for playback. Playing room music instead." };
+            if (res.status === 404) return { ok: false, reason: "No active Spotify device found. Playing room music instead." };
+            return { ok: false, reason: "Couldn't start Spotify playback. Playing room music instead." };
+          }
+          if (track && track.uri) this.lastUri = track.uri;
+          return { ok: true };
+        } catch {
+          return { ok: false, reason: "Couldn't reach Spotify right now. Playing room music instead." };
+        }
+      },
+
+      async pause() {
+        if (player && typeof player.pause === "function") {
+          try { await player.pause(); } catch {}
+        }
+      },
+
+      setVolume(v) {
+        if (player && typeof player.setVolume === "function") {
+          try { player.setVolume(clamp(v, 0, 1)).catch(() => {}); } catch {}
+        }
+      }
+    };
+
+    /* [AUDIO-HANDOFF] Fallback helper when Spotify playback fails (not Premium, no device, missing/expired token) */
+    function handleSpotifyFailure(reason) {
+      SpotifySDK.showSoftMessage(reason || "Couldn't play from Spotify. Playing room music instead.");
+      return switchAudioSource("room");
+    }
+
+    /* [AUDIO-HANDOFF] Single centralized function allowed to start or stop audio.
+       source: "room" | "spotify", action: "play" (default) | "pause" | "stop" */
+    async function switchAudioSource(source, action = "play") {
+      const seq = ++audioHandoffSeq;
+      const target = source === "spotify" ? "spotify" : "room";
+
+      if (action === "pause" || action === "stop") {
+        if (target === "spotify") {
+          await SpotifySDK.pause();
+          if (seq !== audioHandoffSeq) return false;
+        } else {
+          AudioEngine.stop(1.0);
+        }
+        state.audioPlaying = false;
+        renderSpotifyShortcut();
+        return true;
+      }
+
+      if (target === "spotify") {
+        SpotifySDK.showSoftMessage("");
+        // 1. Fade room Web Audio output to zero over 1 second, then stop all oscillators, noise sources, and active nodes
+        AudioEngine.stop(1.0);
+        // 2. Set active source to "spotify" and update visible status immediately
+        currentSource = "spotify";
+        state.currentSource = "spotify";
+        state.roomMusicOn = false;
+        Store.setRoomMusicOn(false);
+        if (!state.selectedTrack) {
+          const moodTracks = MOOD_TRACKS[state.moodId] || MOOD_TRACKS.calm;
+          state.selectedTrack = moodTracks[0];
+        }
+        state.audioPlaying = true;
+        renderSpotifyShortcut();
+
+        // 3. Start Spotify playback (if it fails, fall back cleanly to room music)
+        const res = await SpotifySDK.play(state.selectedTrack);
+        if (seq !== audioHandoffSeq) return false;
+        if (!res || !res.ok) {
+          await handleSpotifyFailure(res && res.reason);
+          return false;
+        }
+        state.audioPlaying = true;
+        renderSpotifyShortcut();
+        return true;
+      }
+
+      // target === "room"
+      // 1. Pause Spotify playback first through the Web Playback SDK (player.pause())
+      await SpotifySDK.pause();
+      if (seq !== audioHandoffSeq) return false;
+
+      // 2. Start the room music fading in over 2 seconds and set currentSource = "room"
+      currentSource = "room";
+      state.currentSource = "room";
+      state.roomMusicOn = true;
+      state.spotifyOpened = false;
+      Store.setRoomMusicOn(true);
+      AudioEngine.setOn(true);
+      AudioEngine.start(ENVIRONMENTS[state.envId].music.key);
+      state.audioPlaying = true;
+      renderSpotifyShortcut();
+      return true;
+    }
+
+    /* [SPOTIFY] [AUDIO-HANDOFF] Update shortcut link, mood track buttons, Room music toggle & active-source label */
+    function renderSpotifyShortcut() {
+      const link = $("link-spotify");
+      const btn = $("btn-room-music");
+      const soundToggle = $("btn-sound-toggle");
+      const tracksEl = $("spotify-tracks");
+      const activeLabel = $("music-active-label");
+      const connectBtn = $("btn-spotify-connect");
+      const mood = MOODS.find((m) => m.id === state.moodId);
+      const moodName = (mood ? mood.name : state.moodId || "calm").toLowerCase();
+      const tracks = MOOD_TRACKS[state.moodId] || MOOD_TRACKS.calm;
+
+      if (link) {
+        link.href = getSpotifySearchUrl(state.moodId);
+        link.textContent = `Find ${moodName} music on Spotify`;
+      }
+      if (btn) {
+        const roomSelected = currentSource === "room" && state.roomMusicOn;
+        btn.textContent = currentSource === "room"
+          ? (state.roomMusicOn ? "Room music: On" : "Room music: Off")
+          : "Room music";
+        btn.classList.toggle("is-selected", roomSelected);
+        btn.setAttribute("aria-pressed", String(roomSelected));
+      }
+      if (soundToggle) {
+        soundToggle.textContent = (currentSource === "room" && state.roomMusicOn) ? "Sound on" : "Sound off";
+        soundToggle.setAttribute("aria-pressed", String(currentSource === "room" && state.roomMusicOn));
+      }
+      if (tracksEl) {
+        tracksEl.innerHTML = tracks.map((t, idx) => {
+          const on = currentSource === "spotify" && state.selectedTrack && state.selectedTrack.uri === t.uri;
+          return `<button type="button" class="music-pill spotify-track-btn${on ? " is-selected" : ""}" data-track-idx="${idx}" aria-pressed="${on}">${esc(t.title)}</button>`;
+        }).join("");
+        tracksEl.querySelectorAll(".spotify-track-btn").forEach((el) => {
+          el.addEventListener("click", () => {
+            const track = tracks[parseInt(el.dataset.trackIdx, 10)];
+            if (!track) return;
+            state.selectedTrack = track;
+            // [AUDIO-HANDOFF] Call switchAudioSource("spotify") immediately when a Spotify track is selected
+            switchAudioSource("spotify");
+          });
+        });
+      }
+      if (connectBtn) {
+        connectBtn.textContent = Store.getSpotifyToken() ? "Spotify connected" : "Connect Spotify";
+      }
+      if (activeLabel) {
+        if (currentSource === "spotify" && state.selectedTrack) {
+          activeLabel.textContent = state.status === "paused"
+            ? `Paused: ${state.selectedTrack.title}`
+            : `Playing: ${state.selectedTrack.title}`;
+        } else if (!state.roomMusicOn && currentSource === "room") {
+          activeLabel.textContent = "Room music: Off";
+        } else {
+          activeLabel.textContent = state.status === "paused"
+            ? "Paused: Room music."
+            : "Playing: Room music.";
+        }
+      }
+    }
+
+    function setRoomMusicOn(on) {
+      if (on) {
+        SpotifySDK.showSoftMessage("");
+        switchAudioSource("room");
+      } else {
+        state.roomMusicOn = false;
+        Store.setRoomMusicOn(false);
+        AudioEngine.setOn(false);
+        switchAudioSource(currentSource, "stop");
+      }
+    }
+
+    function openRoom(envId, moodId = null) {
+      const env = ENVIRONMENTS[envId]; if (!env) return;
+      const switching = state.envId !== envId;
+      state.envId = envId;
+      state.moodId = (moodId || env.moods[0]).toLowerCase();
+      if (switching) {
+        state.spotifyOpened = false;
+        if (currentSource !== "spotify") state.selectedTrack = null;
+      }
+
+      renderSpotifyShortcut();
+      if (state.status === "running" && switching) {
+        if (currentSource === "spotify") switchAudioSource("spotify");
+        else if (state.roomMusicOn) switchAudioSource("room");
+        else switchAudioSource("room", "stop");
+      }
+      $("env-bg").style.background = "";
+      Stages[env.timer.key].mount($("stage-visual"));
+      renderPomoDots();
+      syncButtons(); refreshStage();
+      go("timer", true);
+    }
+
+    /* [POMODORO] Validate a whole-number input (1–120); fall back & briefly highlight if invalid */
+    function readPomoInput(inputEl, fallback) {
+      const raw = String(inputEl ? inputEl.value : "").trim();
+      const valid = /^\d+$/.test(raw);
+      const num = valid ? parseInt(raw, 10) : NaN;
+      if (!valid || num < 1 || num > 120) {
+        if (inputEl) {
+          inputEl.value = String(fallback);
+          inputEl.classList.remove("is-invalid");
+          void inputEl.offsetWidth; // restart highlight cleanly
+          inputEl.classList.add("is-invalid");
+          window.setTimeout(() => inputEl.classList.remove("is-invalid"), 1400);
+        }
+        return fallback;
+      }
+      inputEl.value = String(num);
+      return num;
+    }
+
+    function applyPomoFields(persist = true) {
+      const work = readPomoInput($("pomo-work-min"), POMO_DEFAULT_WORK);
+      const brk = readPomoInput($("pomo-break-min"), POMO_DEFAULT_BREAK);
+      state.pomoWorkMin = work;
+      state.pomoBreakMin = brk;
+      if (persist) Store.savePomoCfg(work, brk);
+      return { work, brk };
+    }
+
+    function resetPomoDefaults() {
+      state.pomoWorkMin = POMO_DEFAULT_WORK;
+      state.pomoBreakMin = POMO_DEFAULT_BREAK;
+      if ($("pomo-work-min")) {
+        $("pomo-work-min").value = String(POMO_DEFAULT_WORK);
+        $("pomo-work-min").classList.remove("is-invalid");
+      }
+      if ($("pomo-break-min")) {
+        $("pomo-break-min").value = String(POMO_DEFAULT_BREAK);
+        $("pomo-break-min").classList.remove("is-invalid");
+      }
+      Store.savePomoCfg(POMO_DEFAULT_WORK, POMO_DEFAULT_BREAK);
+    }
+
+    function pomoPhaseMs(phase = state.pomoPhase) {
+      const mins = phase === "work" ? state.pomoWorkMin : state.pomoBreakMin;
+      return clamp(mins, 1, 120) * 60000;
+    }
+
+    function plannedMs() {
+      if (state.mode === "countdown") return clamp(parseInt($("countdown-min").value, 10) || 25, 1, 180) * 60000;
+      if (state.mode === "pomodoro") return pomoPhaseMs(state.pomoPhase);
+      if (state.mode === "guess") {
+        const m = clamp(parseInt($("guess-min").value, 10) || 0, 0, 180);
+        const s = clamp(parseInt($("guess-sec").value, 10) || 0, 0, 59);
+        return Math.max(10000, (m * 60 + s) * 1000);
+      }
+      return 0;
+    }
+
+    function setMode(mode) {
+      const prevMode = state.mode;
+      cancelBreathing();
+      cancelEndRitual();
+      if (state.status === "running") pause();
+      /* [POMODORO] Switching from Pomodoro to Countdown or Stopwatch resets fields to defaults */
+      if (prevMode === "pomodoro" && (mode === "countdown" || mode === "stopwatch")) {
+        resetPomoDefaults();
+      }
+      state.mode = mode; state.status = "idle"; state.segMs = 0; state.totalMs = 0;
+      state.pomoPhase = "work"; state.round = 1; state.pomoCount = 0; state.endRitualDone = false;
+      $("complete-whisper").textContent = "";
+      document.querySelectorAll(".mode-link").forEach((b) => {
+        const on = b.dataset.mode === mode;
+        b.classList.toggle("is-active", on); b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      $("cfg-countdown").classList.toggle("is-open", mode === "countdown");
+      $("cfg-pomodoro").classList.toggle("is-open", mode === "pomodoro");
+      $("cfg-guess").classList.toggle("is-open", mode === "guess");
+      syncButtons(); refreshStage();
+    }
+
+    function beginRunning() {
+      cancelBreathing();
+      cancelEndRitual();
+      if (state.status === "idle" || state.status === "done") {
+        state.segMs = 0; state.totalMs = 0; state.pomoPhase = "work"; state.round = 1;
+        state.pomoCount = 0; state.endRitualDone = false; state.spotifyOpened = false;
+      }
+      state.status = "running"; state.segStart = performance.now();
+      document.body.classList.remove("is-exhaling");
+      $("complete-whisper").textContent = "";
+      /* [AUDIO-HANDOFF] All audio starts/stops go through switchAudioSource */
+      if (currentSource === "spotify") switchAudioSource("spotify");
+      else if (state.roomMusicOn) switchAudioSource("room");
+      else switchAudioSource("room", "stop");
+      if (state.tickId) clearInterval(state.tickId);
+      state.tickId = setInterval(tick, 200);
+      syncButtons(); refreshStage();
+    }
+
+    function startBreathing() {
+      if (state.breathing) return;
+      AudioEngine.ensure(); // Unlock Web Audio within user gesture so auto-start plays smoothly
+      cancelBreathing();
+      cancelEndRitual();
+      state.breathing = true;
+      const ov = $("breath-overlay");
+      const circle = $("breath-circle");
+      const prompt = $("breath-prompt");
+      ov.classList.add("is-open");
+      ov.setAttribute("aria-hidden", "false");
+      prompt.textContent = "Breathe in";
+      circle.classList.remove("is-inhale");
+
+      // Two calm 4s-in / 4s-out cycles (auto-starts timer at the end)
+      const stepMs = REDUCED ? 600 : 4000;
+      const schedule = (fn, ms) => {
+        const id = window.setTimeout(fn, ms);
+        state.breathTimers.push(id);
+      };
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!state.breathing) return;
+        circle.classList.add("is-inhale");
+      }));
+      schedule(() => {
+        if (!state.breathing) return;
+        prompt.textContent = "Breathe out";
+        circle.classList.remove("is-inhale");
+      }, stepMs);
+      schedule(() => {
+        if (!state.breathing) return;
+        prompt.textContent = "Breathe in";
+        circle.classList.add("is-inhale");
+      }, stepMs * 2);
+      schedule(() => {
+        if (!state.breathing) return;
+        prompt.textContent = "Breathe out";
+        circle.classList.remove("is-inhale");
+      }, stepMs * 3);
+      schedule(() => {
+        if (!state.breathing) return;
+        beginRunning();
+      }, stepMs * 4);
+    }
+
+    function start() {
+      /* [POMODORO] Read, validate, highlight-on-fallback & save durations when Start is pressed */
+      if (state.mode === "pomodoro") {
+        applyPomoFields(true);
+        state.pomoPhase = "work";
+        state.round = 1;
+        refreshStage();
+      }
+      startBreathing();
+    }
+
+    function pause() {
+      if (state.status !== "running") return;
+      const d = performance.now() - state.segStart;
+      state.segMs += d; state.totalMs += d; state.status = "paused";
+      document.body.classList.add("is-exhaling");
+      clearInterval(state.tickId); state.tickId = null;
+      /* [AUDIO-HANDOFF] Pausing the timer pauses whichever source is currently active */
+      switchAudioSource(currentSource, "pause");
+      syncButtons(); refreshStage();
+    }
+
+    function resume() {
+      if (state.status !== "paused") return;
+      state.status = "running"; state.segStart = performance.now();
+      document.body.classList.remove("is-exhaling");
+      /* [AUDIO-HANDOFF] Resuming restarts only the active source */
+      if (currentSource === "spotify" || state.roomMusicOn) {
+        switchAudioSource(currentSource);
+      }
+      if (state.tickId) clearInterval(state.tickId);
+      state.tickId = setInterval(tick, 200);
+      syncButtons(); refreshStage();
+    }
+
+    function makeSummary() {
+      const env = ENVIRONMENTS[state.envId];
+      const mood = MOODS.find((m) => m.id === state.moodId);
+      /* [SPOTIFY] [AUDIO-HANDOFF] Record whether Room music or Spotify was used */
+      const musicLabel = currentSource === "spotify" && state.selectedTrack
+        ? `Spotify: ${state.selectedTrack.title}`
+        : ((!state.roomMusicOn || state.spotifyOpened) ? "Spotify (external)" : "Room music");
+      state.summary = {
+        id: `s_${Date.now()}`, at: Date.now(),
+        task: $("task-input").value.trim() || "Quiet session",
+        mood: mood ? mood.name : env.moods[0],
+        endMood: null,
+        room: env.name, mode: state.mode,
+        plannedMs: state.mode === "stopwatch" ? null : (state.mode === "pomodoro" ? state.pomoWorkMin * 60000 : plannedMs()),
+        actualMs: state.totalMs,
+        pomoCount: state.pomoCount,
+        musicSource: musicLabel,
+        note: ""
+      };
+      state.saved = false;
+    }
+
+    function triggerEndRitual(goSummaryAfter = true) {
+      cancelEndRitual();
+      state.endRitualDone = true;
+      document.body.classList.remove("is-exhaling");
+      document.body.classList.add("is-ending");
+      /* [AUDIO-HANDOFF] Stopping ends whichever source is active */
+      switchAudioSource(currentSource, "stop");
+      AudioEngine.playRoomChime(state.envId);
+      syncButtons(); refreshStage();
+      const wait = REDUCED ? 250 : 2000;
+      state.endTimerId = window.setTimeout(() => {
+        state.endTimerId = null;
+        document.body.classList.remove("is-ending");
+        if (goSummaryAfter) openSummary();
+      }, wait);
+    }
+
+    function stop() {
+      cancelBreathing();
+      if (state.status === "running") {
+        const d = performance.now() - state.segStart;
+        state.segMs += d; state.totalMs += d;
+      }
+      clearInterval(state.tickId); state.tickId = null;
+      state.status = "done";
+      makeSummary();
+      triggerEndRitual(true);
+    }
+
+    function tick() {
+      if (state.status !== "running") return;
+      const now = performance.now(), d = now - state.segStart, seg = state.segMs + d;
+      if (state.mode === "countdown") {
+        const pl = plannedMs();
+        if (seg >= pl) {
+          state.segMs = pl; state.totalMs = pl; state.status = "done";
+          clearInterval(state.tickId); state.tickId = null;
+          makeSummary();
+          $("complete-whisper").textContent = "Session complete.";
+          triggerEndRitual(false);
+          return;
+        }
+      } else if (state.mode === "pomodoro") {
+        /* [POMODORO] Switch Work ↔ Break using the session's custom durations */
+        const len = pomoPhaseMs(state.pomoPhase);
+        if (seg >= len) {
+          const finishedWork = state.pomoPhase === "work";
+          if (finishedWork) {
+            state.pomoCount += 1;
+            Store.addPomoToday();
+            renderPomoDots();
+          }
+          state.pomoPhase = finishedWork ? "break" : "work";
+          if (state.pomoPhase === "work") state.round += 1;
+          state.segMs = 0; state.segStart = now; state.totalMs += d;
+          AudioEngine.playRoomChime(state.envId);
+        }
+      }
+      refreshStage();
+    }
+
+    function refreshStage() {
+      const d = state.status === "running" ? performance.now() - state.segStart : 0;
+      const seg = state.segMs + d, total = state.totalMs + d, pl = plannedMs();
+      const hide = state.mode === "guess" && (state.status === "running" || state.status === "paused");
+      const isCount = state.mode === "countdown" || state.mode === "pomodoro";
+      let disp = total, p = 0;
+      if (state.mode === "stopwatch") p = (total % 3600000) / 3600000;
+      else if (isCount) {
+        disp = Math.max(0, pl - seg); p = pl > 0 ? clamp(seg / pl, 0, 1) : 0;
+      }
+      /* [POMODORO] Keep on-screen phase label & note synced */
+      const phaseEl = $("pomo-phase-label");
+      if (phaseEl) {
+        phaseEl.hidden = state.mode !== "pomodoro";
+        if (state.mode === "pomodoro") {
+          const label = state.pomoPhase === "work" ? "Work" : "Break";
+          phaseEl.textContent = label;
+          $("pomo-note").textContent = `${state.pomoWorkMin} / ${state.pomoBreakMin} · ${label} · Round ${state.round}`;
+        }
+      }
+      const info = { status: state.status, done: state.status === "done", p, total, disp, hide, round: state.round };
+      document.querySelector(".timer-center").classList.toggle("is-guess-hidden", hide);
+      $("big-clock").textContent = fmtClock(disp, isCount);
+      Stages[ENVIRONMENTS[state.envId].timer.key].update(info);
+      updateChar(state.envId, info);
+      AmbientCanvas.prog = hide ? 0.2 : p;
+      AmbientCanvas.run = state.status === "running";
+    }
+
+    function syncButtons() {
+      const s = state.status;
+      $("btn-start").hidden = s !== "idle";
+      $("btn-pause").hidden = s !== "running";
+      $("btn-resume").hidden = s !== "paused";
+      $("btn-stop").hidden = !(s === "running" || s === "paused");
+      $("btn-summary").hidden = s !== "done";
+    }
+
+    function renderEndMoodPills() {
+      const row = $("end-mood-row");
+      if (!row || !state.summary) return;
+      row.innerHTML = MOODS.map((m) => `
+        <button type="button" class="end-mood-pill${state.summary.endMood === m.name ? " is-picked" : ""}" data-end-mood="${esc(m.name)}" aria-pressed="${state.summary.endMood === m.name}">
+          <span aria-hidden="true">${m.icon}</span>
+          <span>${esc(m.name)}</span>
+        </button>`).join("");
+      row.querySelectorAll(".end-mood-pill").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!state.summary) return;
+          state.summary.endMood = btn.dataset.endMood;
+          row.querySelectorAll(".end-mood-pill").forEach((p) => {
+            const on = p.dataset.endMood === state.summary.endMood;
+            p.classList.toggle("is-picked", on);
+            p.setAttribute("aria-pressed", String(on));
+          });
+          // Update mood row preview quietly
+          const moodVal = $("summary-mood-val");
+          if (moodVal) moodVal.textContent = `${state.summary.mood} → ${state.summary.endMood}`;
+        });
+      });
+    }
+
+    function openSummary() {
+      const s = state.summary; if (!s) return;
+      const gl = $("guess-line");
+      if (s.mode === "guess" && s.plannedMs) {
+        gl.hidden = false; gl.textContent = fmtGuess(s.actualMs, s.plannedMs);
+      } else gl.hidden = true;
+      const moodLabel = s.endMood ? `${s.mood} → ${s.endMood}` : s.mood;
+      const musicSummary = s.musicSource || "Room music";
+      const rows = [
+        ["Task", s.task, ""],
+        ["Mood", moodLabel, "summary-mood-val"],
+        ["Mode", s.mode.charAt(0).toUpperCase() + s.mode.slice(1), ""],
+        ["Room", s.room, ""],
+        ["Planned", s.plannedMs ? fmtWords(s.plannedMs) : "None", ""],
+        ["Actual", fmtWords(s.actualMs), ""],
+        ["Music", musicSummary, ""]
+      ];
+      $("summary-rows").innerHTML = rows.map(([k, v, id]) =>
+        `<div><div class="s-label">${esc(k)}</div><div class="s-val"${id ? ` id="${id}"` : ""}>${esc(v)}</div></div>`
+      ).join("");
+      renderEndMoodPills();
+      $("summary-note").value = s.note || "";
+      $("btn-save").disabled = state.saved;
+      $("btn-save").textContent = state.saved ? "Saved" : "Save session";
+      $("save-note").textContent = "";
+      go("summary");
+    }
+
+    function renderHistory(listId, showEmpty) {
+      const items = Store.load();
+      const empty = $("history-empty");
+      if (showEmpty && empty) empty.hidden = items.length > 0;
+      $(listId).innerHTML = items.slice(0, 40).map((it) => {
+        const dt = new Date(it.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+        const moodText = it.endMood ? `${it.mood} → ${it.endMood}` : it.mood;
+        const guess = it.mode === "guess" && it.plannedMs ? `<div class="h-meta">${esc(fmtGuess(it.actualMs, it.plannedMs))}</div>` : "";
+        const music = it.musicSource ? `<div class="h-meta">${esc(it.musicSource)}</div>` : "";
+        const note = it.note ? `<div class="h-note">"${esc(it.note)}"</div>` : "";
+        return `<li class="history-item">
+          <div><div class="h-task">${esc(it.task)}</div>
+          <div class="h-meta">${esc(moodText)} · ${esc(it.room)} · ${esc(dt)}</div>${guess}${music}${note}</div>
+          <div class="h-time">${fmtWords(it.actualMs)}</div>
+        </li>`;
+      }).join("");
+    }
+
+    function mostCommon(arr) {
+      const counts = {};
+      let best = null, bestN = 0;
+      arr.forEach((v) => {
+        if (!v) return;
+        counts[v] = (counts[v] || 0) + 1;
+        if (counts[v] > bestN) { bestN = counts[v]; best = v; }
+      });
+      return best;
+    }
+
+    function buildWeekSentence(weekItems, guessTotal, guessClose, topStart, topEnd) {
+      if (!weekItems.length) return "A quiet slate for the week ahead. Whenever you are ready, a single session is enough.";
+      if (guessTotal >= 2 && guessClose / guessTotal >= 0.6) {
+        return "You finished most sessions close to your estimate this week.";
+      }
+      if (topStart && topEnd && topStart !== topEnd) {
+        return `Many sessions began ${topStart.toLowerCase()} and ended ${topEnd.toLowerCase()} this week.`;
+      }
+      if (weekItems.length === 1) return "You made room for one quiet session this week.";
+      return `You returned to your desk ${weekItems.length} times this week.`;
+    }
+
+    function renderReflection() {
+      const all = Store.load();
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const days = [];
+      const dayMap = {};
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const key = dayKey(d.getTime());
+        const label = d.toLocaleDateString(undefined, { weekday: "short" });
+        const slot = { key, label, ms: 0, isToday: i === 0 };
+        days.push(slot);
+        dayMap[key] = slot;
+      }
+
+      const cutDate = new Date(today);
+      cutDate.setDate(today.getDate() - 6);
+      const startCut = cutDate.getTime();
+      const weekItems = all.filter((it) => it && typeof it.at === "number" && it.at >= startCut);
+      weekItems.forEach((it) => {
+        const slot = dayMap[dayKey(it.at)];
+        if (slot) slot.ms += Math.max(0, Number(it.actualMs) || 0);
+      });
+
+      const maxMs = Math.max(60000, ...days.map((d) => d.ms));
+      $("week-bars").innerHTML = days.map((d) => {
+        const mins = Math.round(d.ms / 60000);
+        const pct = d.ms > 0 ? Math.max(10, Math.round((d.ms / maxMs) * 100)) : 0;
+        const caption = d.ms > 0 ? (mins >= 1 ? `${mins}m` : "<1m") : "";
+        return `<div class="week-col">
+          <div class="week-min">${caption}</div>
+          <div class="week-bar-track"><div class="week-bar-fill${d.ms === 0 ? " is-zero" : ""}" style="height:${d.ms > 0 ? pct : 5}%"></div></div>
+          <div class="week-day${d.isToday ? " is-today" : ""}">${esc(d.label)}</div>
+        </div>`;
+      }).join("");
+
+      const guessItems = weekItems.filter((it) => it.mode === "guess" && it.plannedMs > 0);
+      const guessClose = guessItems.filter((it) => Math.abs((it.actualMs || 0) - it.plannedMs) / it.plannedMs <= 0.10).length;
+      const guessText = guessItems.length ? `${Math.round((guessClose / guessItems.length) * 100)}%` : "No guesses yet";
+
+      const topStart = mostCommon(weekItems.map((it) => it.mood));
+      const topEnd = mostCommon(weekItems.map((it) => it.endMood));
+
+      const stats = [
+        ["Sessions completed", String(weekItems.length)],
+        ["Guess within 10%", guessText],
+        ["Most common start mood", topStart || "—"],
+        ["Most common end mood", topEnd || "—"]
+      ];
+      $("reflect-stats").innerHTML = stats.map(([k, v]) =>
+        `<div><div class="s-label">${esc(k)}</div><div class="s-val">${esc(v)}</div></div>`
+      ).join("");
+
+      $("reflect-sentence").textContent = buildWeekSentence(weekItems, guessItems.length, guessClose, topStart, topEnd);
+    }
+
+    /* =====================================================================
+       [FRONT-PAGE] TIME-OF-DAY, CUSTOM SVG ICONS, PARTICLES, PARALLAX, RIPPLE
+       ===================================================================== */
+    const MOOD_ICONS = {
+      focused: `<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M11 23h8" />
+        <rect x="12" y="15" width="6" height="8" rx="1.4" />
+        <line x1="15" y1="15" x2="15" y2="12.5" />
+        <path class="mi-flame" d="M15 6.8c1.9 2.3 2.4 4.2 1.3 5.5a2.1 2.1 0 0 1-2.6 0c-1.1-1.3-.6-3.2 1.3-5.5Z" fill="currentColor" fill-opacity="0.28" />
+      </svg>`,
+      tired: `<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+        <g class="mi-leaf">
+          <path d="M15 25c0-6 0-10 0-15" />
+          <path d="M15 19c4.5-1.5 7.4-5.4 6.2-10.5-5.1-1.1-9 1.8-6.2 10.5Z" fill="currentColor" fill-opacity="0.16" />
+          <path d="M15 21c-3.8-1.1-6.2-3.9-5.6-7.6 3.7-.7 6.3 1.4 5.6 7.6Z" fill="currentColor" fill-opacity="0.12" />
+        </g>
+      </svg>`,
+      anxious: `<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+        <path class="mi-cloud" d="M9.5 18h11a3.4 3.4 0 0 0 .5-6.7 5.2 5.2 0 0 0-10-1.4A3.8 3.8 0 0 0 9.5 18Z" fill="currentColor" fill-opacity="0.14" />
+        <line class="mi-drop" x1="11.5" y1="20" x2="10.7" y2="22.8" />
+        <line class="mi-drop d2" x1="15.5" y1="20.6" x2="14.7" y2="23.4" />
+        <line class="mi-drop d3" x1="19.2" y1="20" x2="18.4" y2="22.8" />
+      </svg>`,
+      restless: `<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6" y="10" width="18" height="10" rx="2.8" fill="currentColor" fill-opacity="0.08" />
+        <line x1="6" y1="22.5" x2="24" y2="22.5" opacity="0.55" />
+        <rect class="mi-train-light" x="10" y="13" width="4.2" height="3.6" rx="1" fill="currentColor" fill-opacity="0.45" stroke="none" />
+        <rect class="mi-train-light" x="16.5" y="13" width="4.2" height="3.6" rx="1" fill="currentColor" fill-opacity="0.28" stroke="none" />
+      </svg>`,
+      calm: `<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M5 18l8-2 5 4 7-4-4-2" />
+        <path class="mi-wing" d="M13 16L9.5 8.5 18 14.5 21 9l-2.5 8.5Z" fill="currentColor" fill-opacity="0.16" />
+        <path d="M13 16l2.5 5 3.5-3.5" />
+      </svg>`,
+      playful: `<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+        <g class="mi-phones">
+          <path d="M8 17v-2a7 7 0 0 1 14 0v2" />
+          <rect x="6.5" y="16" width="3.6" height="6.2" rx="1.6" fill="currentColor" fill-opacity="0.18" />
+          <rect x="19.9" y="16" width="3.6" height="6.2" rx="1.6" fill="currentColor" fill-opacity="0.18" />
+        </g>
+      </svg>`
+    };
+
+    function getTimePeriod() {
+      const h = new Date().getHours();
+      if (h >= 5 && h < 12) return "morning";
+      if (h >= 12 && h < 18) return "afternoon";
+      return "night";
+    }
+
+    function applyFrontTimeOfDay() {
+      const tod = getTimePeriod();
+      const scr = $("screen-moods");
+      if (scr) scr.setAttribute("data-tod", tod);
+      const cel = $("fp-celestial");
+      if (!cel) return;
+      if (tod === "night") {
+        cel.innerHTML = `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round">
+          <circle class="fp-ring-text" cx="18" cy="18" r="15" stroke-dasharray="2.5 5.5" />
+          <path d="M22.8 21.8a7.4 7.4 0 0 1-9.6-9.6 7.8 7.8 0 1 0 9.6 9.6Z" fill="currentColor" fill-opacity="0.22" />
+          <circle cx="24" cy="11.5" r="0.9" fill="currentColor" stroke="none" />
+        </svg>`;
+      } else {
+        cel.innerHTML = `<svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round">
+          <circle class="fp-ring-text" cx="18" cy="18" r="15" stroke-dasharray="2.5 5.5" />
+          <circle cx="18" cy="18" r="5.6" fill="currentColor" fill-opacity="0.24" />
+          <line x1="18" y1="8.2" x2="18" y2="10.2" /><line x1="18" y1="25.8" x2="18" y2="27.8" />
+          <line x1="8.2" y1="18" x2="10.2" y2="18" /><line x1="25.8" y1="18" x2="27.8" y2="18" />
+        </svg>`;
+      }
+    }
+
+    function mountFrontParticles() {
+      const host = $("fp-particles-drift");
+      if (!host) return;
+      // 20 tiny static specks shifted together by one smooth ambient layer
+      let seed = 4219;
+      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      host.innerHTML = Array.from({ length: 20 }, () => {
+        const x = (rand() * 96 + 2).toFixed(1);
+        const y = (rand() * 88 + 4).toFixed(1);
+        const sz = (rand() * 2.2 + 1.4).toFixed(1);
+        const op = (rand() * 0.42 + 0.18).toFixed(2);
+        return `<span class="fp-speck" style="left:${x}%;top:${y}%;width:${sz}px;height:${sz}px;--o:${op}"></span>`;
+      }).join("");
+    }
+
+    function initFrontParallax() {
+      if (REDUCED) return;
+      const orbs = $("fp-orb-parallax");
+      const specks = $("fp-particles-parallax");
+      if (!orbs || !specks) return;
+      let tx = 0, ty = 0, cx = 0, cy = 0, raf = null;
+
+      const step = () => {
+        cx += (tx - cx) * 0.06;
+        cy += (ty - cy) * 0.06;
+        orbs.style.transform = `translate3d(${(-cx * 22).toFixed(2)}px, ${(-cy * 16).toFixed(2)}px, 0)`;
+        specks.style.transform = `translate3d(${(-cx * 12).toFixed(2)}px, ${(-cy * 10).toFixed(2)}px, 0)`;
+        if (Math.abs(tx - cx) > 0.002 || Math.abs(ty - cy) > 0.002) {
+          raf = requestAnimationFrame(step);
+        } else {
+          raf = null;
+        }
+      };
+      const nudge = (nx, ny) => {
+        tx = clamp(nx, -1, 1);
+        ty = clamp(ny, -1, 1);
+        if (!raf) raf = requestAnimationFrame(step);
+      };
+
+      const home = $("screen-moods");
+      home.addEventListener("pointermove", (e) => {
+        if (e.pointerType !== "mouse") return;
+        const rx = (e.clientX / window.innerWidth) * 2 - 1;
+        const ry = (e.clientY / window.innerHeight) * 2 - 1;
+        nudge(rx, ry);
+      });
+      home.addEventListener("pointerleave", () => nudge(0, 0));
+
+      if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission !== "function") {
+        window.addEventListener("deviceorientation", (e) => {
+          if (state.screen !== "moods") return;
+          if (e.gamma == null || e.beta == null) return;
+          nudge(e.gamma / 28, (e.beta - 35) / 28);
+        }, { passive: true });
+      }
+    }
+
+    function spawnRipple(btn, e) {
+      const layer = btn.querySelector(".fp-ripple-layer");
+      if (!layer) return;
+      const r = btn.getBoundingClientRect();
+      const x = e.clientX ? e.clientX - r.left : r.width / 2;
+      const y = e.clientY ? e.clientY - r.top : r.height / 2;
+      const dot = document.createElement("span");
+      dot.className = "fp-ripple";
+      dot.style.left = `${x}px`;
+      dot.style.top = `${y}px`;
+      layer.appendChild(dot);
+      window.setTimeout(() => dot.remove(), 700);
+    }
+
+    /* =====================================================================
+       G. INIT & EVENT WIRING
+       ===================================================================== */
+    function init() {
+      AmbientCanvas.init();
+      // [FRONT-PAGE] Layered start scene setup
+      applyFrontTimeOfDay();
+      mountFrontParticles();
+      initFrontParallax();
+
+      const whisper = $("mood-whisper");
+      $("mood-grid").innerHTML = MOODS.map((m, idx) => `
+        <button type="button" class="mood-pill${idx === 0 ? " is-soft-glow" : ""}" style="--i:${idx}" data-mood="${m.id}" data-env="${m.env}" data-desc="${esc(m.desc)}">
+          <span class="fp-ripple-layer" aria-hidden="true"></span>
+          <span class="mood-icon" aria-hidden="true">${MOOD_ICONS[m.id] || m.icon}</span>
+          <span class="mood-label">${esc(m.name)}</span>
+        </button>`).join("");
+      let tapNavTimer = null;
+      document.querySelectorAll(".mood-pill").forEach((btn) => {
+        const show = () => { whisper.textContent = btn.dataset.desc; };
+        const clear = () => { whisper.innerHTML = "&nbsp;"; };
+        btn.addEventListener("mouseenter", show);
+        btn.addEventListener("focus", show);
+        btn.addEventListener("mouseleave", clear);
+        btn.addEventListener("blur", clear);
+        btn.addEventListener("click", (e) => {
+          show();
+          btn.classList.add("is-tapping");
+          spawnRipple(btn, e);
+          if (tapNavTimer) clearTimeout(tapNavTimer);
+          const delay = REDUCED ? 0 : 280;
+          tapNavTimer = window.setTimeout(() => {
+            btn.classList.remove("is-tapping");
+            openRoom(btn.dataset.env, btn.dataset.mood);
+          }, delay);
+        });
+      });
+
+      $("room-list").innerHTML = Object.values(ENVIRONMENTS).map((e) => `
+        <button type="button" class="room-row" data-room="${e.id}">
+          <div class="room-thumb ${e.visuals.thumb}" aria-hidden="true"></div>
+          <div><div class="room-name">${esc(e.name)}</div><div class="room-moods">${esc(e.moods.join(" · "))}</div></div>
+        </button>`).join("");
+      document.querySelectorAll(".room-row").forEach((r) => r.addEventListener("click", () => openRoom(r.dataset.room)));
+
+      $("btn-browse").addEventListener("click", () => { state.prev = "moods"; go("browse"); });
+      $("btn-browse-back").addEventListener("click", () => go(state.prev || "moods"));
+      $("btn-home-reflect").addEventListener("click", () => { state.prev = "moods"; go("reflect"); });
+      $("btn-reflect-back").addEventListener("click", () => go("moods"));
+      $("btn-reflect-history").addEventListener("click", () => { state.prev = "reflect"; go("history"); });
+      $("btn-home-history").addEventListener("click", () => { state.prev = "moods"; go("history"); });
+      $("btn-browse-history").addEventListener("click", () => { state.prev = "browse"; go("history"); });
+      $("btn-hist-back").addEventListener("click", () => go(state.prev || "moods"));
+
+      // Inline two-step Clear history confirmations (no window.confirm)
+      $("btn-reflect-clear").addEventListener("click", () => {
+        $("reflect-clear-wrap").hidden = true;
+        $("reflect-clear-confirm").hidden = false;
+      });
+      $("btn-reflect-cancel").addEventListener("click", resetInlineConfirms);
+      $("btn-reflect-confirm").addEventListener("click", () => {
+        Store.clear(); resetInlineConfirms(); renderReflection(); renderPomoDots();
+      });
+
+      $("btn-hist-clear").addEventListener("click", () => {
+        $("hist-clear-wrap").hidden = true;
+        $("hist-clear-confirm").hidden = false;
+      });
+      $("btn-hist-cancel").addEventListener("click", resetInlineConfirms);
+      $("btn-hist-confirm").addEventListener("click", () => {
+        Store.clear(); resetInlineConfirms(); renderHistory("standalone-history", true); renderPomoDots();
+      });
+
+      $("btn-timer-back").addEventListener("click", () => { cancelBreathing(); cancelEndRitual(); pause(); go("moods"); });
+      $("btn-breath-skip").addEventListener("click", beginRunning);
+
+      /* [SPOTIFY] [AUDIO-HANDOFF] Restore persisted Room music toggle & wire audio source controls */
+      state.roomMusicOn = Store.getRoomMusicOn();
+      AudioEngine.setOn(state.roomMusicOn);
+      renderSpotifyShortcut();
+
+      $("btn-room-music").addEventListener("click", () => {
+        if (currentSource === "spotify" || !state.roomMusicOn) setRoomMusicOn(true);
+        else setRoomMusicOn(false);
+      });
+      $("link-spotify").addEventListener("click", () => { state.spotifyOpened = true; });
+
+      /* [AUDIO-HANDOFF] Optional Spotify Web Playback token popover */
+      $("btn-spotify-connect").addEventListener("click", () => {
+        const box = $("spotify-token-box");
+        const open = box.hidden;
+        box.hidden = !open;
+        $("btn-spotify-connect").setAttribute("aria-expanded", String(open));
+        if (open) {
+          $("spotify-token-input").value = Store.getSpotifyToken();
+          $("spotify-token-input").focus();
+        }
+      });
+      $("btn-spotify-token-save").addEventListener("click", () => {
+        const tok = $("spotify-token-input").value.trim();
+        Store.setSpotifyToken(tok);
+        $("spotify-token-box").hidden = true;
+        $("btn-spotify-connect").setAttribute("aria-expanded", "false");
+        renderSpotifyShortcut();
+        SpotifySDK.showSoftMessage(tok ? "Spotify token saved for this session. Pick a track to play." : "");
+      });
+      $("btn-spotify-token-clear").addEventListener("click", () => {
+        Store.setSpotifyToken("");
+        $("spotify-token-input").value = "";
+        $("spotify-token-box").hidden = true;
+        $("btn-spotify-connect").setAttribute("aria-expanded", "false");
+        if (player) { try { player.disconnect(); } catch {} player = null; SpotifySDK.deviceId = null; }
+        if (currentSource === "spotify") switchAudioSource("room");
+        else renderSpotifyShortcut();
+      });
+
+      $("btn-sound-pop").addEventListener("click", (e) => {
+        e.stopPropagation();
+        const pop = $("sound-pop"), open = !pop.classList.contains("is-open");
+        pop.classList.toggle("is-open", open);
+        $("btn-sound-pop").setAttribute("aria-expanded", String(open));
+      });
+      document.addEventListener("click", (e) => {
+        const pop = $("sound-pop");
+        if (pop.classList.contains("is-open") && !e.target.closest(".sound-corner")) {
+          pop.classList.remove("is-open");
+          $("btn-sound-pop").setAttribute("aria-expanded", "false");
+        }
+      });
+
+      $("btn-sound-toggle").addEventListener("click", () => {
+        if (currentSource === "spotify" || !state.roomMusicOn) setRoomMusicOn(true);
+        else setRoomMusicOn(false);
+      });
+      $("volume-slider").addEventListener("input", (e) => {
+        const v = clamp(parseInt(e.target.value, 10) / 100, 0, 1);
+        AudioEngine.setVol(v);
+        SpotifySDK.setVolume(v);
+        if (v > 0 && currentSource === "room" && !state.roomMusicOn) setRoomMusicOn(true);
+      });
+
+      document.querySelectorAll(".mode-link").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+      ["countdown-min", "guess-min", "guess-sec"].forEach((id) => $(id).addEventListener("change", refreshStage));
+
+      /* [POMODORO] Restore persisted Work / Break minutes & keep synced on edit */
+      const savedPomo = Store.getPomoCfg();
+      state.pomoWorkMin = savedPomo.work;
+      state.pomoBreakMin = savedPomo.brk;
+      if ($("pomo-work-min")) $("pomo-work-min").value = String(savedPomo.work);
+      if ($("pomo-break-min")) $("pomo-break-min").value = String(savedPomo.brk);
+      ["pomo-work-min", "pomo-break-min"].forEach((id) => {
+        const el = $(id);
+        if (!el) return;
+        el.addEventListener("change", () => {
+          if (state.status === "idle" || state.status === "done") {
+            applyPomoFields(true);
+            if (state.mode === "pomodoro") refreshStage();
+          } else {
+            const w = readPomoInput($("pomo-work-min"), POMO_DEFAULT_WORK);
+            const b = readPomoInput($("pomo-break-min"), POMO_DEFAULT_BREAK);
+            Store.savePomoCfg(w, b);
+          }
+        });
+      });
+
+      $("btn-start").addEventListener("click", start);
+      $("btn-pause").addEventListener("click", pause);
+      $("btn-resume").addEventListener("click", resume);
+      $("btn-stop").addEventListener("click", stop);
+      $("btn-summary").addEventListener("click", () => {
+        if (!state.summary) makeSummary();
+        if (!state.endRitualDone) triggerEndRitual(true);
+        else openSummary();
+      });
+
+      $("btn-save").addEventListener("click", () => {
+        if (!state.summary || state.saved) return;
+        state.summary.note = $("summary-note").value.trim();
+        if (Store.add(state.summary)) {
+          state.saved = true; $("btn-save").disabled = true; $("btn-save").textContent = "Saved";
+          $("save-note").textContent = "Kept locally."; renderHistory("summary-history", false);
+        }
+      });
+      $("btn-again").addEventListener("click", () => {
+        state.status = "idle"; state.segMs = 0; state.totalMs = 0; state.pomoCount = 0;
+        state.pomoPhase = "work"; state.round = 1; state.endRitualDone = false;
+        $("complete-whisper").textContent = ""; syncButtons(); refreshStage(); go("timer", true);
+      });
+      $("btn-sum-home").addEventListener("click", () => go("moods"));
+      $("btn-sum-timer").addEventListener("click", () => go("timer", true));
+
+      renderPomoDots();
+    }
+
+    init();
+  </script>
+</body>
+</html>

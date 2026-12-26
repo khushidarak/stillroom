@@ -1,0 +1,6 @@
+{
+  "name": "Stillroom",
+  "description": "An offline single-file study timer with six moods, ten atmospheric CSS and JS environments, procedural Web Audio ambient music, and local session history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
